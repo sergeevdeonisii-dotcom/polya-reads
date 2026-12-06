@@ -99,7 +99,7 @@ function showFailure(message, cause) {
   if (window.polyaPdfPage?.closed) return;
   console.warn(message, cause && cause.message);
   tell(message);
-  bridge('onError', message);
+  bridge('onError', message, cause?.status);
 }
 
 function clearSelection() {

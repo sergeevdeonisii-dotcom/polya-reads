@@ -1,6 +1,6 @@
-import {openPdf} from './pdf-reader.js';
-import {openText} from './text-reader.js';
-import {printEditionLink, wordCountText} from './print-edition.js';
+import {openPdf} from './pdf-reader.js?app=3d3b4647fbf152f2';
+import {openText} from './text-reader.js?app=3d3b4647fbf152f2';
+import {printEditionLink, wordCountText} from './print-edition.js?app=3d3b4647fbf152f2';
 
 const colors = [
   ['yellow', 'Жёлтый', '#f7d45b'], ['green', 'Зелёный', '#8ed4a4'],
@@ -442,9 +442,27 @@ export async function openReader(host, book, ctx) {
 
   async function start() {
     const cycle = ++loadCycle;
+    engine?.destroy?.();
+    engine=undefined;
     status.hidden=false; status.textContent='Открываем книгу…';
+    function showOpenError(error) {
+      if (!live || cycle!==loadCycle || error?.name==='AbortError') return;
+      const missing = !book.imported && (error?.status===404 || error?.status===410);
+      let message;
+      if (missing) message='Файл «'+book.title+'» по старой ссылке недоступен.';
+      else if (!book.imported && navigator.onLine===false) message='Не удалось загрузить книгу без интернета.';
+      else if (error?.status>=500) message='Сервер временно не может загрузить книгу.';
+      else message='Не удалось открыть книгу.';
+      status.replaceChildren(el('p','',message));
+      if (missing) {
+        status.append(textButton('На обновлённую полку',()=>ctx.refreshShelf ? ctx.refreshShelf(book.id) : ctx.home(),'rs-action'));
+      } else {
+        status.append(textButton('Ещё раз',start,'rs-action'));
+      }
+      status.hidden=false;
+    }
     const childCtx=Object.assign(Object.create(ctx),{
-      fontSize, signal:abort.signal,
+      fontSize, signal:abort.signal, onOpenError:showOpenError,
       onPage(current,count,detail={}) {
         if (!live || cycle!==loadCycle) return;
         if (validPage(current)) {
@@ -466,10 +484,7 @@ export async function openReader(host, book, ctx) {
       engine?.setTool?.(mode,color,false);
       engine?.setTheme?.(theme);
     } catch (error) {
-      if (!live || cycle!==loadCycle || error?.name==='AbortError') return;
-      status.replaceChildren(el('p','','Не удалось открыть книгу.'));
-      status.append(textButton('Ещё раз',start,'rs-action'));
-      status.hidden=false;
+      showOpenError(error);
     }
   }
 

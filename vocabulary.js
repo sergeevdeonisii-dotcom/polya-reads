@@ -1,4 +1,4 @@
-import { key, loadSection, matching, quantity, sections } from './lexicon.js';
+import { key, loadSection, matching, quantity, sections } from './lexicon.js?app=3d3b4647fbf152f2';
 
 const stylesheet = new URL('./vocabulary.css', import.meta.url).href;
 if (!Array.from(document.styleSheets).some(sheet => sheet.href === stylesheet)) {
@@ -293,7 +293,7 @@ export function openVocabulary(host, ctx, section = 'words') {
     closeModal(false);
     const current = ++generation;
     try {
-      const {openFlashcards} = await import('./flashcards.js');
+      const {openFlashcards} = await import('./flashcards.js?app=3d3b4647fbf152f2');
       if (dead || current !== generation) return;
       previousPage = from;
       page = 'review';

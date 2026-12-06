@@ -138,7 +138,14 @@ export async function openPdf(host, book, ctx) {
     onPaperColor(_, id, rgb) {
       if (themes.has(id) && Number.isInteger(rgb)) frame.style.backgroundColor = '#' + rgb.toString(16).padStart(6, '0');
     },
-    onError(_, message) { if (!closed) ctx.toast(message); },
+    onError(_, message, status) {
+      if (closed) return;
+      if (!started && !book.imported && ctx.onOpenError) {
+        ctx.onOpenError(Object.assign(new Error(message), {status}));
+      } else {
+        ctx.toast(message);
+      }
+    },
     zoomChanged(value) { requestedZoom = value; ctx.onZoom?.(value); }
   };
   host.replaceChildren(frame);

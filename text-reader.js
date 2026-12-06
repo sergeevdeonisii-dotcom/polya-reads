@@ -1,4 +1,4 @@
-import * as textTurns from './text-turn.js';
+import * as textTurns from './text-turn.js?app=3d3b4647fbf152f2';
 
 const colors = {yellow:'#f7d45b', green:'#8ed4a4', blue:'#87c2f3', pink:'#f2a5bd', purple:'#b7a1e6'};
 const wordsPattern = /[\p{L}\p{M}\p{N}]+(?:['’\u2010\u2011-][\p{L}\p{M}\p{N}]+)*/gu;
@@ -126,7 +126,7 @@ function makeIndex(src, measure, width, height, font) {
 
 export async function openText(host, book, ctx) {
   const [raw] = await Promise.all([fetch(book.url, {signal:ctx.signal}).then(response => {
-    if (!response.ok) throw Error('Не удалось открыть книгу');
+    if (!response.ok) throw Object.assign(new Error('Не удалось загрузить текст книги.'), {status:response.status});
     return response.json();
   }), loadStyle()]);
   if (!Array.isArray(raw?.stories)) throw Error('В этой книге не найден текст');

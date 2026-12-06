@@ -1,10 +1,10 @@
-import {createStore} from './store.js';
-import {openShelf} from './shelf.js';
-import {openReader} from './reader-shell.js';
-import {openVocabulary} from './vocabulary.js';
-import {translateWord,translatePhrase} from './translate.js';
-import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js';
-import {createReadingGoal} from './reading-goal.js';
+import {createStore} from './store.js?app=3d3b4647fbf152f2';
+import {openShelf} from './shelf.js?app=3d3b4647fbf152f2';
+import {openReader} from './reader-shell.js?app=3d3b4647fbf152f2';
+import {openVocabulary} from './vocabulary.js?app=3d3b4647fbf152f2';
+import {translateWord,translatePhrase} from './translate.js?app=3d3b4647fbf152f2';
+import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=3d3b4647fbf152f2';
+import {createReadingGoal} from './reading-goal.js?app=3d3b4647fbf152f2';
 
 const app=document.querySelector('#app'), tg=window.Telegram?.WebApp;
 const telegram=Boolean(tg?.initData || tg?.platform && tg.platform!=='unknown');
@@ -24,6 +24,9 @@ function profileNamespace() {
   return anonymous;
 }
 const state=createStore(profileNamespace());
+const catalogUrl = new URL('./catalog.json', document.baseURI);
+catalogUrl.search = new URL(import.meta.url).search;
+let fetchingCatalog, catalogSignature, started = false;
 let books=[], catalog=[], route={name:'home'}, revision=0, controller=null;
 let theme='day', toastTimer, historyArmed=false, shelfBack=false;
 const screens=[];
@@ -70,6 +73,39 @@ async function loadBooks() {
   try {personal=await state.listImports();} catch { /* IndexedDB may be unavailable in private sessions. */ }
   books=[...catalog,...personal];
 }
+function refreshCatalog() {
+  if (!fetchingCatalog) fetchingCatalog = (async () => {
+    const response = await fetch(catalogUrl, {cache:'no-cache'});
+    if (!response.ok) throw Error('Не удалось загрузить каталог. Проверь подключение.');
+    const rows = await response.json();
+    if (!Array.isArray(rows) || !rows.length ||
+        rows.some(book => !Number.isSafeInteger(book.bodyPages) || book.bodyPages < 50)) {
+      throw Error('Полка обновляется. Попробуй открыть её ещё раз.');
+    }
+    const signature = JSON.stringify(rows);
+    if (signature === catalogSignature) return false;
+    catalog = rows;
+    catalogSignature = signature;
+    await loadBooks();
+    return true;
+  })().finally(() => { fetchingCatalog = null; });
+  return fetchingCatalog;
+}
+
+async function refreshShelf(previousId) {
+  window.dispatchEvent(new Event('polya-check-update'));
+  try { await refreshCatalog(); }
+  catch { toast('Открываю сохранённую полку. Для обновления проверь подключение.'); }
+  await home();
+  if (previousId && !catalog.some(b => b.id === previousId)) toast('Эту книгу убрали из библиотеки.');
+}
+
+async function syncCatalog() {
+  if (!started) return;
+  try {
+    if (await refreshCatalog() && route.name === 'home') await render(route);
+  } catch { /* Continue using the current catalogue if temporarily offline. */ }
+}
 const pick=document.createElement('input');pick.type='file';pick.accept='application/pdf,.pdf';pick.hidden=true;
 document.body.append(pick);
 function importPdf(){pick.value='';pick.click();}
@@ -112,7 +148,7 @@ async function cacheLibrary(report) {
 }
 const ctx={
   state, get books(){return books;},get theme(){return theme;},setTheme,toast,translateWord,translatePhrase,
-  home, back, syncShelfBack(value){shelfBack=Boolean(value);syncBack();},
+  home, back, refreshShelf, syncShelfBack(value){shelfBack=Boolean(value);syncBack();},
   get backLabel(){return screens.at(-1)?.name==='reader'?'К книге':'На полку';},
   about:()=>aboutSheet(ctx,sheets), openBook:(book,position)=>go({name:'reader',book,position}),
   dictionary:(section='words')=>go({name:'dictionary',section}), importPdf,removeImport,cacheLibrary,
@@ -166,9 +202,8 @@ async function start() {
     }
   }
   setTheme(state.getPref('theme',telegram&&tg.colorScheme==='dark'?'night':'day'));
-  const r=await fetch('./catalog.json');
-  if(!r.ok)throw Error('Не удалось загрузить каталог. Проверь подключение.');
-  catalog=await r.json();await loadBooks();
+  await refreshCatalog();
+  started = true;
   // Keep the host back button, browser back and the on-screen controls consistent.
   if(!history.state?.polyaShell) history.pushState({polyaShell:true},'','');
   historyArmed=true;
@@ -177,7 +212,10 @@ async function start() {
   const initial=id&&books.find(b=>b.id===id);
   if(initial){screens.push({name:'home'});await render({name:'reader',book:initial});}
   else if(id==='orbit' || params.get('collection')==='orbit')await render({name:'home',collection:'orbit'});
-  else await home();
+  else {
+    await home();
+    if (params.get('book')) toast('Эту книгу убрали из библиотеки.');
+  }
 }
 window.addEventListener('popstate',()=>{
   if(!historyArmed)return;
@@ -188,9 +226,16 @@ window.addEventListener('popstate',()=>{
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]') && back())e.preventDefault();
 });
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(async()=>{
-  const reg=await navigator.serviceWorker.ready;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'polya-client-version') event.ports[0]?.postMessage({version:2});
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', syncCatalog);
+  navigator.serviceWorker.ready.then(reg => {
   const urls=performance.getEntriesByType('resource').map(e=>e.name).filter(s=>new URL(s).origin===location.origin).slice(-200);
   reg.active?.postMessage({type:'remember-opened',urls});
-}).catch(()=>{});
+  }).catch(()=>{});
+}
+window.addEventListener('pageshow', event => { if (event.persisted) syncCatalog(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCatalog(); });
 start().catch(e=>failView(app,e,()=>location.reload()));
