@@ -426,7 +426,10 @@ export async function openReader(host, book, ctx) {
       fontSize, signal:abort.signal,
       onPage(current,count,detail={}) {
         if (!live || cycle!==loadCycle) return;
-        if (validPage(current)) { hasPage=true; page=current; }
+        if (validPage(current)) {
+          if(!hasPage)ctx.goal?.reading(true);
+          hasPage=true; page=current;
+        }
         total=validPage(count)?count:0; complete=detail?.ready!==false;
         status.hidden=hasPage;
         syncPage();

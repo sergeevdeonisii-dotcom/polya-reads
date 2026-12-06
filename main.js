@@ -4,6 +4,7 @@ import {openReader} from './reader-shell.js';
 import {openVocabulary} from './vocabulary.js';
 import {translateWord,translatePhrase} from './translate.js';
 import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js';
+import {createReadingGoal} from './reading-goal.js';
 
 const app=document.querySelector('#app'), tg=window.Telegram?.WebApp;
 const telegram=Boolean(tg?.initData || tg?.platform && tg.platform!=='unknown');
@@ -24,7 +25,7 @@ function profileNamespace() {
 }
 const state=createStore(profileNamespace());
 let books=[], catalog=[], route={name:'home'}, revision=0, controller=null;
-let theme='day', toastTimer, historyArmed=false;
+let theme='day', toastTimer, historyArmed=false, shelfBack=false;
 const screens=[];
 const sheets=createSheets(syncBack);
 
@@ -38,7 +39,10 @@ function setTheme(value) {
   theme=['day','evening','night'].includes(value)?value:'day';
   document.documentElement.dataset.theme=theme;
   if(state.getPref('theme',null)!==theme) state.setPref('theme',theme);
-  const background={day:'#f8f5ee',evening:'#e5cfad',night:'#171e1b'}[theme];
+  syncChrome();
+}
+function syncChrome() {
+  const background=route.name==='home'?'#101c1b':{day:'#f8f5ee',evening:'#e5cfad',night:'#171e1b'}[theme];
   document.querySelector('meta[name=theme-color]').content=background;
   if(supports('6.9')) tg.setHeaderColor(background);
   if(supports('6.1')) tg.setBackgroundColor(background);
@@ -46,7 +50,7 @@ function setTheme(value) {
 }
 function syncBack() {
   if(!supports('6.1'))return;
-  if(sheets.active || route.name!=='home')tg.BackButton.show();else tg.BackButton.hide();
+  if(sheets.active || route.name!=='home' || shelfBack)tg.BackButton.show();else tg.BackButton.hide();
 }
 function back() {
   if(sheets.active){sheets.close();return true;}
@@ -108,17 +112,22 @@ async function cacheLibrary(report) {
 }
 const ctx={
   state, get books(){return books;},get theme(){return theme;},setTheme,toast,translateWord,translatePhrase,
-  home, back, get backLabel(){return screens.at(-1)?.name==='reader'?'К книге':'На полку';},
+  home, back, syncShelfBack(value){shelfBack=Boolean(value);syncBack();},
+  get backLabel(){return screens.at(-1)?.name==='reader'?'К книге':'На полку';},
   about:()=>aboutSheet(ctx,sheets), openBook:(book,position)=>go({name:'reader',book,position}),
   dictionary:(section='words')=>go({name:'dictionary',section}), importPdf,removeImport,cacheLibrary,
   studySelection:model=>selectionSheet(model,ctx,sheets)
 };
+ctx.goal=createReadingGoal(ctx,sheets);
 async function render(next) {
   const n=++revision;route=next;const old=controller;controller=null;
+  ctx.goal.reading(false);
+  document.documentElement.dataset.route=next.name;
   try {old?.destroy?.();} catch(e){console.warn('Reader cleanup:',e.message);}
+  shelfBack=false;
   sheets.close();
   const host=document.createElement('section');host.className='screen';host.dataset.route=next.name;
-  app.replaceChildren(host);syncBack();
+  app.replaceChildren(host);syncChrome();syncBack();
   if(supports('7.7')){
     if(next.name!=='home')tg.disableVerticalSwipes();else tg.enableVerticalSwipes();
   }

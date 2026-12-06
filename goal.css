@@ -1,0 +1,38 @@
+.polya-shelf .goal-card {
+  display:grid;grid-template-columns:32px 1fr auto 8px;grid-template-rows:auto auto;
+  column-gap:11px;row-gap:6px;align-items:center;width:100%;min-height:58px;
+  padding:11px 15px;text-align:left;border:1px solid #3c493d;border-radius:12px;
+  background:#24312b;color:#f5efdc;font:500 14px/1.2 var(--sans,system-ui,sans-serif);
+}
+.goal-symbol {
+  position:relative;grid-row:1/3;justify-self:start;display:block;width:27px;height:27px;
+  border:1.6px solid #f0b281;border-radius:50%;
+}
+.goal-symbol::before,.goal-symbol::after {
+  content:"";position:absolute;left:12px;top:5px;width:2px;height:8px;
+  border-radius:2px;background:#f0b281;transform-origin:1px 8px;
+}
+.goal-symbol::after {transform:rotate(118deg);height:6px;top:7px;transform-origin:1px 6px;}
+.goal-card[data-done=true] .goal-symbol {background:#f0b281;}
+.goal-card[data-done=true] .goal-symbol::before {
+  top:7px;left:6px;width:11px;height:6px;transform:rotate(-45deg);
+  background:transparent;border-radius:0;border-left:2px solid #24312b;border-bottom:2px solid #24312b;
+}
+.goal-card[data-done=true] .goal-symbol::after {display:none;}
+.goal-label {grid-column:2;min-width:0;}
+.goal-amount {grid-column:3;color:#efbd92;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;}
+.goal-chevron {grid-column:4;grid-row:1/3;width:7px;height:7px;transform:rotate(-45deg);border-right:1.5px solid #bdc5b8;border-bottom:1.5px solid #bdc5b8;}
+.goal-track {grid-column:2/4;grid-row:2;height:3px;display:block;background:#49554a;border-radius:2px;overflow:hidden;}
+.goal-track[hidden] {display:none;}
+.goal-fill {height:100%;display:block;background:#f0b281;}
+.goal-durations {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;}
+.goal-durations .goal-choice {
+  min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:11px;
+  font:500 15px/1.2 var(--sans,system-ui,sans-serif);cursor:pointer;
+}
+.goal-durations .goal-choice:last-child {grid-column:1/-1;}
+.goal-durations .goal-choice[aria-pressed=true] {background:var(--accent);color:var(--on-accent);border-color:transparent;}
+@media(max-width:340px) {
+  .polya-shelf .goal-card {padding-inline:11px;column-gap:8px;}
+  .goal-durations {grid-template-columns:repeat(2,minmax(0,1fr));}
+}

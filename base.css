@@ -13,6 +13,7 @@
 :root.tg-fullscreen { --safe-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px)); }
 :root[data-theme="evening"] { --bg:#e5cfad; --surface:#f0dbb7; --ink:#3d301e; --muted:#6b5439; --accent:#69451e; --line:#b49b77; --on-accent:#fff4df; }
 :root[data-theme="night"] { color-scheme:dark; --bg:#171e1b; --surface:#25302a; --ink:#e7eade; --muted:#b1bfb1; --accent:#b9d7a7; --line:#526156; --on-accent:#1b2b1d; }
+:root[data-route="home"] { color-scheme:dark; --bg:#101c1b; --surface:#1c2a28; --ink:#f7f0dc; --muted:#bdc5b8; --accent:#f0b281; --line:#35423c; --on-accent:#282317; }
 *, *::before, *::after { box-sizing:border-box; }
 html,body { margin:0; width:100%; min-height:100%; }
 body { background:var(--bg); color:var(--ink); }

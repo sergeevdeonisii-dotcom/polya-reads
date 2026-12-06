@@ -1,6 +1,6 @@
 'use strict';
 
-const release = 'cc48d146e064801b4cca';
+const release = '92d575b9e3987cd0fc90';
 const scope = self.registration.scope;
 const cacheName = 'polya-public-v1:' + scope;
 const manifestKey = new URL('offline-manifest.json?build=' + release, scope).href;
@@ -90,7 +90,7 @@ async function concurrently(items, count, callback) {
 function shell(url) {
   const name = url.slice(scope.length);
   return /^([^/]+\.(?:js|css|html|webmanifest)|catalog\.json|icon\.png)$/.test(name) ||
-    name === 'assets/reader/page-turn.js';
+    name === 'assets/reader/page-turn.js' || name.startsWith('art/');
 }
 
 self.addEventListener('install', event => {
