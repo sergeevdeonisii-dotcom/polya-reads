@@ -1,0 +1,162 @@
+:root {
+  color-scheme: light;
+  background: var(--paper-surround, #fbfaf5);
+  color: #23332d;
+  font: 16px/1.45 Roboto, sans-serif;
+}
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { display: flex; flex-direction: column; }
+[hidden] { display: none !important; }
+#stage { flex: 1 1 0; min-height: 0; width: 100%; position: relative; overflow: clip; isolation: isolate; }
+/* Reserve horizontal swipes before WebView starts panning. A magnified page
+   goes back to native two-axis panning; pinch remains available at either size. */
+#stage.fitGestures, #stage.fitGestures .paper, #stage.fitGestures .textLayer { touch-action: pan-y pinch-zoom; }
+.paper {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(var(--interim-fit, 1));
+  background: white;
+  overflow: hidden;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+.paper.preparing { pointer-events: none; visibility: hidden; }
+.paper.curlUnder { visibility: visible; z-index: 0; }
+.paper.curlFront { z-index: 1; }
+.pageLinks { position: absolute; inset: 0; pointer-events: none; }
+.pageLinks button { position: absolute; pointer-events: none; padding: 0; opacity: 0; }
+.pageLinks button:focus-visible { opacity: 1; outline: 2px solid #599375; background: transparent; border: 0; }
+html[data-reader-tool]:not([data-reader-tool="read"]) .pageLinks { display: none; }
+#pageCurl { position: absolute; z-index: 3; pointer-events: none; }
+.paper > canvas, .marks, .annotations, .focusMark { position: absolute; inset: 0; width: 100%; height: 100%; }
+.paper > .pageDetail { inset: auto; pointer-events: none; user-select: none; }
+.marks, .annotations, .focusMark { pointer-events: none; overflow: hidden; }
+.marks i, .annotations i, .focusMark i { box-sizing: border-box; display: block; position: absolute; border-radius: 2px; }
+.marks i { border-bottom: 1px solid rgba(43,117,91,.56); border-radius: 0; }
+.annotations i { opacity: .53; }
+.focusMark i { box-shadow: inset 0 -2px 0 rgba(43,117,91,.65); background: rgba(81,159,128,.14); }
+.focusMark.paintPreview i { opacity: .53; box-shadow: none; }
+.textLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-align: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  color: transparent;
+  --min-font-size: 1;
+}
+.textLayer span, .textLayer br {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: transparent;
+  white-space: pre;
+  transform-origin: 0 0;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--inverse-min, 1));
+}
+.textLayer .markedContent { display: contents; }
+.textLayer [role="img"] { -webkit-user-select: none; user-select: none; }
+.textLayer ::selection { background: var(--tool-selection, rgba(65,151,117,.36)); color: transparent; }
+.textLayer.touchRange, .textLayer.touchRange span { -webkit-user-select: none; user-select: none; }
+.paper .focusMark.touchSelection i:not([hidden]) {
+  background: var(--tool-selection, var(--reading-selection, rgba(65,151,117,.36)));
+  box-shadow: none; border-radius: 0;
+}
+.rangeHandle {
+  position: fixed; z-index: 6; width: 38px; height: 38px;
+  transform-origin: center; touch-action: none; user-select: none; cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+.rangeHandle::after {
+  content: ''; position: absolute; left: 10px; top: 10px; width: 18px; height: 18px;
+  background: var(--reading-accent, #28624f); border-radius: 50%;
+}
+.rangeHandle.start::after { border-top-right-radius: 1px; }
+.rangeHandle.end::after { border-top-left-radius: 1px; }
+/* PDF.js uses presentation-only breaks between positioned text runs. WebView
+   also paints those zero-width nodes in the page margin during a selection. */
+.textLayer br {
+  visibility: hidden;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.textLayer br::selection { background: transparent; }
+#selectionActions { -webkit-user-select: none; user-select: none; }
+#wordTranslation {
+  position: fixed; z-index: 5; box-sizing: border-box; width: max-content;
+  padding: 8px 13px; border: 1px solid var(--reading-secondary, #ccd7cb); border-radius: 12px;
+  background: var(--reading-panel, #f8faf3); color: var(--reading-ink, #21372b);
+  box-shadow: 0 3px 12px #11251a29; font: 500 15px/1.35 Roboto, sans-serif;
+  pointer-events: none; user-select: none; transform-origin: 0 0;
+}
+#wordTranslation span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+#wordTranslation::after {
+  content: ''; position: absolute; width: 7px; height: 7px;
+  left: var(--arrow-x); bottom: -5px; background: inherit; border: inherit;
+  border-top: 0; border-left: 0; transform: translateX(-50%) rotate(45deg);
+}
+#wordTranslation.below::after {
+  top: -5px; bottom: auto; transform: translateX(-50%) rotate(225deg);
+}
+.textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+#status, #scanNote { box-sizing: border-box; margin: 6px auto; max-width: 32rem; padding: 0 12px; font-size: 14px; }
+#status { position: absolute; z-index: 2; top: 0; left: 0; right: 0; }
+#scanNote { flex: 0 0 auto; max-height: 25%; overflow: auto; }
+#fitPage {
+  position: fixed; z-index: 4; transform-origin: 0 0; min-height: 44px;
+  padding: 8px 15px; border-radius: 22px; border: 1px solid #6d807474;
+  color: var(--reading-ink, #213d32); background: var(--reading-panel, #fbfaf5);
+  font: 600 14px/1.3 Roboto, sans-serif; white-space: nowrap;
+}
+#selectionActions button, #passwordForm button {
+  min-height: 44px;
+  padding: 9px 22px;
+  color: white;
+  font: 600 15px/1.4 Roboto, sans-serif;
+  border: none;
+  background: #245c49;
+  border-radius: 24px;
+}
+#selectionActions {
+  position: fixed; right: 10px; bottom: 10px; display: grid; grid-template-columns: repeat(2, max-content);
+  gap: 3px; z-index: 4;
+  padding: 3px; border-radius: 27px; background: #fff; box-shadow: 0 2px 9px #102e252c;
+}
+#selectionActions button { padding: 8px 12px; }
+#selectionActions.aboveSelection { top: 6px; bottom: auto; }
+#selectionActions.viewportAnchored {
+  right: auto; bottom: auto; top: var(--actions-bottom); width: max-content; transform-origin: 0 0;
+  transform: scale(var(--actions-scale)) translate(-100%, -100%);
+}
+#selectionActions.viewportAnchored.aboveSelection {
+  top: var(--actions-top); transform: scale(var(--actions-scale)) translateX(-100%);
+}
+#selectionActions #annotateSelection { background: #f5e9bb; color: #3a3420; }
+#selectionActions #saveSelection { background: #f4f4ef; color: #254237; }
+@media (min-width: 500px) {
+  #selectionActions { grid-template-columns: repeat(4, max-content); }
+}
+@media (max-width: 345px) {
+  #selectionActions { right: 4px; gap: 1px; }
+  #selectionActions button { padding: 8px; font-size: 15px; }
+}
+#passwordForm { padding: 12px 20px; max-width: 28rem; margin: auto; }
+#passwordForm label, #passwordForm input { display: block; margin-bottom: 12px; }
+#passwordForm input { box-sizing: border-box; padding: 10px 12px; width: 100%; font: inherit; }

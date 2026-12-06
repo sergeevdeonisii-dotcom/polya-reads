@@ -1,0 +1,63 @@
+:root {
+  --reading-line: rgba(43,117,91,.56);
+  --reading-marker-opacity: .53;
+}
+:root[data-theme="evening"] {
+  color-scheme: light;
+  --reading-paper: #ead4ae;
+  --reading-ink: #3d301e;
+  --reading-control: #69451e;
+  --reading-on-control: #fff4df;
+  --reading-secondary: #dfc7a2;
+  --reading-marker-button: #ecd087;
+  --reading-panel: #f0dbb7;
+  --reading-line: #806027;
+  --reading-selection: rgba(155,102,25,.32);
+  --reading-focus: rgba(148,99,36,.19);
+  --reading-marker-blend: multiply;
+}
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --reading-paper: #1a221e;
+  --reading-ink: #e7eade;
+  --reading-control: #b9d7a7;
+  --reading-on-control: #1b2b1d;
+  --reading-secondary: #38493d;
+  --reading-marker-button: #66572c;
+  --reading-panel: #25302a;
+  --reading-line: #a4d5b9;
+  --reading-marker-opacity: .40;
+  --reading-selection: rgba(107,177,154,.44);
+  --reading-focus: rgba(127,193,166,.20);
+  --reading-marker-blend: screen;
+}
+:root:is([data-theme="night"],[data-theme="evening"]) {
+  color: var(--reading-ink);
+  background: var(--paper-surround,var(--reading-paper));
+}
+:root:is([data-theme="night"],[data-theme="evening"]) .paper { background: var(--reading-paper); }
+.marks i { border-bottom-color: var(--reading-line); }
+.annotations i { opacity: var(--reading-marker-opacity); }
+.annotations { mix-blend-mode: var(--reading-marker-blend,normal); }
+:root:is([data-theme="night"],[data-theme="evening"]) .focusMark i {
+  background: var(--reading-focus);
+  box-shadow: inset 0 -2px 0 var(--reading-line);
+}
+.focusMark.paintPreview { mix-blend-mode: var(--reading-marker-blend,normal); }
+:root:is([data-theme="night"],[data-theme="evening"]) .focusMark.paintPreview i {
+  opacity: var(--reading-marker-opacity);
+  box-shadow: none;
+}
+:root:is([data-theme="night"],[data-theme="evening"]) .textLayer ::selection { background: var(--reading-selection); }
+:root:is([data-theme="night"],[data-theme="evening"]) .textLayer br::selection { background: transparent; }
+:root:is([data-theme="night"],[data-theme="evening"]) #selectionActions { background: var(--reading-panel); }
+:root:is([data-theme="night"],[data-theme="evening"]) :is(#selectionActions,#passwordForm) button {
+  background: var(--reading-control); color: var(--reading-on-control);
+}
+:root:is([data-theme="night"],[data-theme="evening"]) #selectionActions #annotateSelection {
+  background: var(--reading-marker-button); color: var(--reading-ink);
+}
+:root:is([data-theme="night"],[data-theme="evening"]) #selectionActions #saveSelection,
+:root:is([data-theme="night"],[data-theme="evening"]) #passwordForm input {
+  background: var(--reading-secondary); color: var(--reading-ink);
+}

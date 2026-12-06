@@ -1,0 +1,36 @@
+Поля • Словарь повседневного английского
+
+Источники английских заголовочных слов
+
+New General Service List – Spoken (NGSL-S), версия 1.2
+Charles Browne и Brent Culligan
+Страница авторов: https://www.newgeneralservicelist.com/ngsl-spoken
+Частотная таблица: https://www.newgeneralservicelist.com/s/NGSL-Spoken_12_stats.csv
+
+New General Service List (NGSL), версия 1.2
+Charles Browne, Brent Culligan и Joseph Phillips
+Страница авторов: https://www.newgeneralservicelist.com/new-general-service-list
+Частотная таблица: https://www.newgeneralservicelist.com/s/NGSL_12_stats.csv
+
+Оба исходных списка и адаптированный двуязычный словарь распространяются
+по Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+Условия: https://creativecommons.org/licenses/by-sa/4.0/
+Полный текст лицензии включён в APK: assets/gloss/LICENSE-CC-BY-SA-4.0.txt.
+
+Как составлен словарь
+
+Первые 717 слов взяты из разговорного NGSL-S в порядке опубликованного
+ранга. В исходной таблице 721 строка. У слова true отсутствует числовой
+ранг. Слова pause, unclear и laughter не получили приоритета устного списка:
+на их частоту может влиять обозначение пауз, неразборчивой речи и смеха.
+Для всех четырёх слов учитывался общий список NGSL.
+
+Следующие 1 283 слова отобраны из общего NGSL. Из них 19 мест оставлено для
+бытовых слов о еде, доме, семье и повседневном общении, в том числе bread,
+shower и hello. Остальные места заняли слова с наивысшим общим рангом,
+которые ещё не вошли в подборку. Внутри этой второй части слова следуют
+по общему частотному рангу NGSL. Обе ступени вместе дают 2 000 уникальных
+заголовков. Для поиска ключи приведены к нижнему регистру.
+
+Русские переводы написаны специально для издания «Поля». Английские
+выражения и примеры «Полей» составляют отдельный материал приложения.

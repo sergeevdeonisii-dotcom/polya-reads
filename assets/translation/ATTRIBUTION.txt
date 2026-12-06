@@ -1,0 +1,31 @@
+Offline English to Russian translation
+
+The English to Russian language model, shortlist and SentencePiece vocabulary
+are distributed by Mozilla under the Mozilla Public License 2.0. The complete
+license is included in LICENSE.txt in this directory.
+
+Model source and training metadata (tiny/enru):
+https://github.com/mozilla/firefox-translations-models/tree/e7957fc407441a5e3e35bbcbf9d60d9b35764618/models/tiny/enru
+Model licensing and training project:
+https://github.com/mozilla/translations
+
+The bundled files correspond to the Firefox Remote Settings enru 1.0a2
+records below. Each SHA-256 refers to the uncompressed file in this directory.
+
+model.bin (model.enru.intgemm.alphas.bin)
+  SHA-256: 01db60f75a54ef39c617cbdfdd78759a6a216576efa9a9088da8a6433d90af77
+  https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records/8b82046e-f8a5-4c07-8985-5440a2c5f3cd
+lex.bin (lex.50.50.enru.s2t.bin)
+  SHA-256: 3587f93c10c1d457f874c2ba7ff4d5e2686fdaf7f3fd179cfefeacab3c6990b9
+  https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records/c9cc790c-06e9-48a1-9e5d-a480ac5a4538
+vocab.bin (vocab.enru.spm)
+  SHA-256: 56ee63e14e8cb926c394242adc3ed7cc602644c3d33058cff2ce2959d52a6258
+  https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records/c1c816f2-0528-4f50-95ac-4b7bc07e7321
+
+Bergamot Translator is developed by the Bergamot project and distributed
+under the Mozilla Public License 2.0. The WebAssembly module and its two
+JavaScript worker files come from @browsermt/bergamot-translator 0.4.9.
+The corresponding source and references to its bundled dependencies are at:
+https://github.com/browsermt/bergamot-translator/tree/8cc5d0495479c9ec56eafafd6bcd7fb5b929ca98
+Published package:
+https://registry.npmjs.org/@browsermt/bergamot-translator/-/bergamot-translator-0.4.9.tgz

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes">
+  <title>Страница книги</title>
+  <script src="reader-theme.js"></script>
+  <link rel="stylesheet" href="reader.css">
+  <link rel="stylesheet" href="reader-theme.css">
+  <script defer src="page-turn.js"></script>
+  <script defer src="zoom-detail.js"></script>
+  <script defer src="range-handles.js"></script>
+  <script defer src="reader.js"></script>
+</head>
+<body>
+  <p id="status" role="status">Открываем книгу…</p>
+  <main id="stage" aria-label="Страница PDF"></main>
+  <div id="wordTranslation" role="status" aria-live="polite" aria-atomic="true" hidden><span></span></div>
+  <p id="scanNote" hidden>На этой странице только изображение. Для выделения слов нужен текстовый слой.</p>
+  <div id="selectionActions" role="group" aria-label="Действия с выделением" hidden>
+    <button id="translateSelection" type="button">Перевести фразу</button>
+    <button id="copySelection" type="button">Копировать</button>
+    <button id="annotateSelection" type="button">Маркер</button>
+    <button id="saveSelection" type="button">В словарь</button>
+  </div>
+  <form id="passwordForm" hidden>
+    <label for="password">Пароль для этой книги</label>
+    <input id="password" type="password" autocomplete="off" required>
+    <button type="submit">Открыть</button>
+  </form>
+</body>
+</html>

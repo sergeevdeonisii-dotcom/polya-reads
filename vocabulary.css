@@ -1,0 +1,80 @@
+.voc-root {
+  box-sizing: border-box;
+  width: min(100%, 760px);
+  height: 100%;
+  min-height: 0;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--ink, #1d322a);
+  background: var(--bg, #f8f5ee);
+  font: 16px/1.35 var(--sans, system-ui, sans-serif);
+}
+.voc-root :where(*, *::before, *::after) { box-sizing: border-box; }
+.voc-root button, .voc-root input, .voc-root textarea { color: inherit; font: inherit; }
+.voc-root button { cursor: pointer; border: 0; background: transparent; letter-spacing: normal; }
+.voc-root button:disabled { opacity: .58; cursor: default; }
+.voc-root :is(button,input,textarea):focus-visible { outline: 2px solid var(--accent, #234a40); outline-offset: -2px; }
+.voc-head { flex: 0 0 auto; padding: 3px 17px 0; }
+.voc-root .voc-back { display: block; min-height: 41px; padding: 0 1px; color: var(--accent); font-weight: 600; text-align: left; }
+.voc-heading, .voc-summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.voc-heading { margin: 4px 0 10px; }
+.voc-heading h1 { font: 400 clamp(29px, 7.5vw, 36px)/1.07 var(--serif, Georgia, serif); margin: 0; text-align: start; color: inherit; }
+.voc-root .voc-strong, .voc-root .voc-quick { border-radius: 12px; font-size: 14px; font-weight: 600; }
+.voc-root .voc-strong { min-height: 43px; padding: 8px 14px; background: var(--accent, #234a40); color: var(--on-accent, #fff); white-space: normal; }
+.voc-tabs { display: flex; padding: 3px; border-radius: 14px; background: var(--line,#d7dbcf); }
+.voc-root .voc-tab { flex: 1 1 auto; min-width: 0; min-height: 43px; padding: 4px; font-weight: 550; font-size: 14px; line-height: 1.15; border-radius: 11px; }
+.voc-root .voc-tab[aria-pressed="true"] { color: var(--on-accent,#fff); background: var(--accent,#234a40); }
+.voc-search { display: flex; align-items: center; gap: 12px; padding: 0 12px; margin-top: 8px; background: var(--surface,#fffcf5); border: 1px solid var(--line,#d7dbcf); border-radius: 13px; }
+.voc-search:focus-within { border-color: var(--accent); }
+.voc-search-icon { height: 15px; width: 15px; position: relative; border: 1.8px solid var(--muted,#57675d); border-radius: 50%; flex: 0 0 auto; margin: -3px 2px 0 0; }
+.voc-search-icon::after { content: ''; position: absolute; width: 7px; height: 2px; background: var(--muted); top: 11px; left: 10px; border-radius: 2px; transform: rotate(45deg); }
+.voc-root .voc-search input { min-width: 0; min-height: 45px; flex: 1; background: transparent; border: none; outline: 0; font-size: 16px; }
+.voc-search input::placeholder { color: var(--muted); opacity: 1; }
+.voc-summary { min-height: 34px; }
+.voc-count, .voc-muted, .voc-source, .voc-group-detail { color: var(--muted,#57675d); }
+.voc-count, .voc-source { font-size: 13px; }
+.voc-root .voc-text-button, .voc-root .voc-more { min-height: 40px; padding: 5px 3px; color: var(--accent); font-size: 14px; font-weight: 600; text-align: start; }
+.voc-results { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 2px 16px 14px; scrollbar-gutter: auto; }
+.voc-review { height:100%; min-height:0; }
+.voc-row { display: flex; align-items: center; gap: 6px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 7px; overflow: hidden; }
+.voc-root .voc-row-body { display: block; min-width: 0; flex: 1; padding: 12px 14px; color: inherit; text-align: start; }
+.voc-row-body > span { display: block; overflow-wrap: anywhere; }
+.voc-term { font: 400 24px/1.13 var(--serif,Georgia,serif); }
+.voc-translation { color: var(--accent,#234a40); }
+.voc-row .voc-translation { margin-top: 4px; }
+.voc-context, .voc-source-context { font: 400 17px/1.35 var(--serif,Georgia,serif); }
+.voc-row .voc-context { margin-top: 7px; }
+.voc-row .voc-source { margin-top: 5px; }
+.voc-root .voc-quick { flex: 0 0 auto; max-width: 30%; padding: 5px 9px; margin-right: 8px; min-height: 40px; color: var(--accent); }
+.voc-root .voc-group { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; width: 100%; min-height: 61px; padding: 9px 3px; text-align: start; align-items: center; gap: 2px 8px; border-radius: 0; border-bottom: 1px solid var(--line); }
+.voc-group-title { font: 400 21px/1.18 var(--serif,Georgia,serif); }
+.voc-group-count { color: var(--accent); font-size: 14px; }
+.voc-chevron { font-size: 22px; color: var(--muted); }
+.voc-group-detail { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.voc-empty { margin: 13px 3px; }
+.voc-empty h3 { margin: 0; font: 400 23px/1.15 var(--serif,Georgia,serif); }
+.voc-empty p { max-width: 37em; margin: 7px 0 0; }
+.voc-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 1px 17px; }
+.voc-modal { max-height: min(80dvh, 640px); box-sizing: border-box; overflow-y: auto; color: var(--ink); background: var(--surface,#fffcf5); border: 1px solid var(--line); border-radius: 17px; width: min(380px, calc(100% - 32px)); padding: 16px 18px; margin: auto; }
+.voc-modal::backdrop { background: rgb(18 26 21 / 49%); }
+.voc-modal-header { display: flex; align-items: start; gap: 8px; justify-content: space-between; }
+.voc-modal h2 { overflow-wrap: anywhere; font: 400 27px/1.16 var(--serif,Georgia,serif); margin: 5px 0 12px; }
+.voc-root .voc-dismiss { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; color: var(--muted); font-size: 26px; }
+.voc-modal-body { display: flex; flex-direction: column; align-items: stretch; gap: 6px; overflow-wrap: anywhere; }
+.voc-modal-body > p { margin: 4px 0 8px; }
+.voc-modal-body .voc-source-context { margin: 8px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.voc-modal-body .voc-strong { align-self: flex-start; }
+.voc-modal .voc-muted { color: var(--muted); }
+.voc-form { display: flex; flex-direction: column; gap: 12px; }
+.voc-field { display: grid; gap: 5px; font-size: 14px; color: var(--muted); }
+.voc-field input, .voc-field textarea { padding: 10px 12px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; font-size: 16px; }
+.voc-field textarea { min-height: 74px; resize: vertical; }
+.voc-error { margin: 0; font-size: 14px; color: var(--ink); }
+.voc-error:empty { display: none; }
+@media (max-height: 490px) {
+  .voc-head { padding-top: 0; }
+  .voc-heading { margin: 0 0 5px; }
+  .voc-root .voc-tab, .voc-root .voc-back { min-height: 34px; }
+}

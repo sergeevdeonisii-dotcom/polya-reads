@@ -1,0 +1,537 @@
+import * as textTurns from './text-turn.js';
+
+const colors = {yellow:'#f7d45b', green:'#8ed4a4', blue:'#87c2f3', pink:'#f2a5bd', purple:'#b7a1e6'};
+const wordsPattern = /[\p{L}\p{M}\p{N}]+(?:['’\u2010\u2011-][\p{L}\p{M}\p{N}]+)*/gu;
+const stylesheet = new URL('./text-reader.css', import.meta.url).href;
+const raf = () => new Promise(resolve => requestAnimationFrame(resolve));
+const yieldTask = () => new Promise(resolve => setTimeout(resolve, 0));
+const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+const clean = word => word.toLowerCase().replace(/’/g, "'");
+function node(tag, name, text) {
+  const element = document.createElement(tag);
+  element.className = name;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+let cssReady;
+function loadStyle() {
+  if (!cssReady) cssReady = new Promise((resolve, reject) => {
+    const existing = [...document.querySelectorAll('link[rel=stylesheet]')].find(l => l.href === stylesheet);
+    if (existing?.sheet) { resolve(); return; }
+    const link = existing || document.createElement('link');
+    link.addEventListener('load', resolve, {once:true});
+    link.addEventListener('error', () => { cssReady = null; reject(Error('Не удалось загрузить оформление книги')); }, {once:true});
+    if (!existing) { link.rel = 'stylesheet'; link.href = stylesheet; document.head.append(link); }
+  });
+  return cssReady;
+}
+
+function sourceOf(stories) {
+  let end = 0;
+  const blocks = [], chapters = [];
+  for (const story of stories) {
+    const first = blocks.length;
+    for (const [index, raw] of [story.title, ...story.paragraphs].entries()) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      blocks.push({start:end, end:end + raw.length, text:raw, heading:index === 0, chapter:chapters.length});
+      end += raw.length + 2;
+    }
+    if (blocks.length > first) chapters.push({title:story.title, start:blocks[first].start, end:blocks.at(-1).end});
+  }
+  return {blocks, chapters, text:blocks.map(b => b.text).join('\n\n')};
+}
+
+function firstIndex(items, predicate) {
+  let lo = 0, hi = items.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (predicate(items[mid])) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+const blockAt = (src, offset) => firstIndex(src.blocks, block => block.end > offset);
+const pageAt = (pages, offset) => Math.max(0, firstIndex(pages, page => page.start > offset) - 1);
+function paragraph(block) { return node(block.heading ? 'h2' : 'p', 'tr-part'); }
+
+// Native columns use the browser's real font fallback, ligatures and line breaking.
+// Only a small section of a chapter is laid out at a time, even in a single-chapter novel.
+function makeIndex(src, measure, width, height) {
+  const index = {pages:[], done:false, stopped:false, cursor:0};
+  measure.style.width = width + 'px';
+  measure.style.height = height + 'px';
+  measure.style.columnWidth = width + 'px';
+  function step() {
+    if (index.done || index.stopped) return;
+    const start = index.cursor, startBlock = blockAt(src, start);
+    const chapter = src.blocks[startBlock].chapter, limit = src.chapters[chapter].end;
+    let tail = Math.min(start + 10500, limit);
+    if (tail < limit) {
+      const gap = src.text.indexOf(' ', tail);
+      if (gap >= 0 && gap < Math.min(limit, tail + 100)) tail = gap;
+    }
+    const fragment = document.createDocumentFragment(), parts = [];
+    for (let b = startBlock; b < src.blocks.length && src.blocks[b].start < tail; b++) {
+      const block = src.blocks[b];
+      const from = Math.max(start, block.start), to = Math.min(tail, block.end);
+      if (to <= from) continue;
+      const p = paragraph(block), text = document.createTextNode(src.text.slice(from, to));
+      p.append(text); fragment.append(p); parts.push({text,from,to});
+    }
+    measure.replaceChildren(fragment);
+    const left = measure.getBoundingClientRect().left;
+    const range = document.createRange();
+    function column(part, char) {
+      range.setStart(part.text, char); range.setEnd(part.text, char + 1);
+      const rect = range.getClientRects()[0];
+      return rect ? Math.max(0, Math.floor((rect.left - left + .05) / width)) : 0;
+    }
+    const starts = [start];
+    for (const part of parts) {
+      const length = part.to - part.from;
+      // Trailing collapsed whitespace can have no rectangle. Probe the last ink
+      // on that block rather than creating a standalone page for a trailing space.
+      const last = Math.max(0, part.text.data.trimEnd().length - 1);
+      const lastColumn = column(part, last);
+      for (let target = starts.length; target <= lastColumn; target++) {
+        let lo = 0, hi = last;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (column(part, mid) >= target) hi = mid; else lo = mid + 1;
+        }
+        let split = lo;
+        if (split > 0 && /[\uDC00-\uDFFF]/.test(part.text.data[split])) split--;
+        starts.push(part.from + Math.min(split, length - 1));
+      }
+    }
+    const complete = tail >= limit;
+    const count = complete ? starts.length : Math.max(1, starts.length - 1);
+    for (let i = 0; i < count; i++) {
+      const end = starts[i + 1] ?? tail;
+      if (end > starts[i]) index.pages.push({start:starts[i], end, chapter});
+    }
+    if (complete) index.cursor = src.chapters[chapter + 1]?.start ?? src.text.length;
+    else index.cursor = starts[count] ?? tail;
+    index.done = index.cursor >= src.text.length;
+    measure.replaceChildren();
+  }
+  index.step = step;
+  index.ensure = async predicate => {
+    while (!index.stopped && !index.done && !predicate()) { step(); if (!predicate() && !index.done) await yieldTask(); }
+  };
+  return index;
+}
+
+export async function openText(host, book, ctx) {
+  const [raw] = await Promise.all([fetch(book.url, {signal:ctx.signal}).then(response => {
+    if (!response.ok) throw Error('Не удалось открыть книгу');
+    return response.json();
+  }), loadStyle()]);
+  if (!Array.isArray(raw?.stories)) throw Error('В этой книге не найден текст');
+  const src = sourceOf(raw.stories);
+  if (!src.blocks.length) throw Error('В этой книге не найден текст');
+  const state = ctx.state;
+  const saved = ctx.initialPosition ?? state.getProgress(book.id) ?? {};
+  const prefs = state.getPref('fontSize', 23);
+  let font = clamp(Number(ctx.fontSize ?? prefs) || 23, 16, 44);
+  let tool = 'read', color = 'yellow', marks = state.getMarks(book.id,0) || [];
+  let known = new Set((state.getWords() || []).map(x => clean(x.word || '')));
+  const root = node('div', 'tr-book'), measure = node('div', 'tr-measure tr-type');
+  const actions = node('div', 'tr-actions'), bubble = node('div', 'tr-bubble');
+  actions.hidden = bubble.hidden = true;
+  actions.setAttribute('role','toolbar'); actions.setAttribute('aria-label','Выделенный текст');
+  bubble.setAttribute('role','status');
+  measure.setAttribute('aria-hidden','true');
+  measure.inert = true;
+  root.lang = 'en'; root.dataset.theme = ctx.theme || 'day'; root.dataset.tool = tool;
+  root.style.setProperty('--tr-font-size', font + 'px');
+  root.append(measure, actions, bubble); host.append(root);
+  const events = new AbortController();
+  let disposed = false, current, pageNumber = 0, index, motion, actionSerial = 0, bubbleSerial = 0;
+  let currentAnchor = typeof saved === 'object' && Number.isFinite(saved.anchor) ? saved.anchor : null;
+  let layoutKey = '', layoutSerial = 0, resizeJob = 0, idleJob = 0, bubbleTimer, actionTimer, pointer, preview;
+  let activeRange = null, suppressClick = 0, lastWritten = '';
+  const on = (el, name, fn, options = {}) => el.addEventListener(name, fn, {...options,signal:events.signal});
+
+  function getSize() {
+    const box = node('div','tr-body'); root.append(box);
+    const rect = box.getBoundingClientRect(); box.remove();
+    return {width:Math.floor(rect.width), height:Math.floor(rect.height)};
+  }
+  function publish() {
+    if (disposed || !index?.pages.length || !current) return;
+    const page = index.pages[pageNumber];
+    if (!page) return;
+    const total = index.pages.length + (index.done ? 0 : 1);
+    const detail = {anchor:currentAnchor ?? page.start, chapter:page.chapter, ready:index.done};
+    ctx.onPage?.(pageNumber + 1, total, detail);
+    const key = [detail.anchor, pageNumber, total].join('/');
+    if (key !== lastWritten) {
+      state.setProgress(book.id, {page:pageNumber + 1,total,anchor:detail.anchor,chapter:detail.chapter});
+      lastWritten = key;
+    }
+  }
+  function scheduleBackground(working) {
+    if (disposed || working !== index || working.done) return;
+    const run = () => {
+      if (working !== index || disposed) return;
+      // Let gestures, animations and native selection have the main thread.
+      if (!motion && !pointer && !document.hidden) {
+        working.step();
+        if (working.done) publish();
+      }
+      if (!working.done) scheduleBackground(working);
+    };
+    if (window.requestIdleCallback) idleJob = requestIdleCallback(run,{timeout:350});
+    else idleJob = setTimeout(run, 36);
+  }
+  function cancelBackground() {
+    if (window.cancelIdleCallback) cancelIdleCallback(idleJob); else clearTimeout(idleJob);
+  }
+  function renderInk(element, from, to) {
+    const text = src.text.slice(from,to);
+    const intersecting = marks.filter(m => m.start < to && m.end > from);
+    const cuts = new Set([0,text.length]);
+    for (const m of intersecting) { cuts.add(Math.max(0,m.start-from)); cuts.add(Math.min(text.length,m.end-from)); }
+    if (preview && preview.start < to && preview.end > from) {
+      cuts.add(Math.max(0,preview.start-from)); cuts.add(Math.min(text.length,preview.end-from));
+    }
+    const savedTerms = [];
+    if (known.size) for (const match of text.matchAll(wordsPattern)) {
+      if (known.has(clean(match[0]))) {
+        const end = match.index + match[0].length;
+        savedTerms.push([match.index,end]); cuts.add(match.index); cuts.add(end);
+      }
+    }
+    const edges = [...cuts].sort((a,b) => a-b);
+    for (let i=0; i<edges.length-1;i++) {
+      const at = edges[i], value = text.slice(at,edges[i+1]);
+      const mark = intersecting.find(m => m.start <= from + at && m.end > from + at);
+      const savedWord = savedTerms.some(([a,b]) => a <= at && at < b);
+      const selected = preview && preview.start <= from + at && preview.end > from + at;
+      if (!mark && !savedWord && !selected) { element.append(document.createTextNode(value)); continue; }
+      const span = node('span',[mark ? 'tr-mark' : '',savedWord ? 'tr-known' : '',selected ? 'tr-preview' : ''].filter(Boolean).join(' '),value);
+      if (mark) span.style.setProperty('--tr-mark',colors[mark.color] || colors.yellow);
+      element.append(span);
+    }
+  }
+  function makePage(entry) {
+    const page = node('article','tr-page'), body = node('div','tr-body tr-type');
+    const width = Number(measure.style.width.replace('px',''));
+    if (width > 0) body.style.width = width + 'px';
+    for (let i=blockAt(src,entry.start); i<src.blocks.length && src.blocks[i].start < entry.end;i++) {
+      const b = src.blocks[i], from = Math.max(entry.start,b.start), to = Math.min(entry.end,b.end);
+      if (to <= from) continue;
+      const p = paragraph(b); p.dataset.at = from;
+      renderInk(p,from,to); body.append(p);
+    }
+    page.append(body);
+    return page;
+  }
+  function repaint() {
+    if (!current || !index?.pages[pageNumber]) return;
+    const replacement = makePage(index.pages[pageNumber]);
+    current.replaceWith(replacement); current = replacement;
+  }
+  function hideBubble() { bubbleSerial++; clearTimeout(bubbleTimer); bubble.hidden = true; }
+  function clearSelection() {
+    const sel=getSelection();
+    if (sel?.anchorNode && root.contains(sel.anchorNode)) sel.removeAllRanges();
+    actions.hidden = true; activeRange = null; clearTimeout(actionTimer);
+  }
+  function place(el, rect) {
+    el.hidden = false;
+    const parent = root.getBoundingClientRect(), box = el.getBoundingClientRect();
+    el.style.left = clamp(rect.left - parent.left + rect.width/2 - box.width/2, 6, Math.max(6,parent.width-box.width-6)) + 'px';
+    const above = rect.top-parent.top-box.height-9;
+    el.style.top = clamp(above >= 4 ? above : rect.bottom - parent.top + 6, 4, Math.max(4,parent.height-box.height-4)) + 'px';
+  }
+  function offsetAt(el, offset) {
+    const p = (el.nodeType===1 ? el : el.parentElement)?.closest('[data-at]');
+    if (!p || !current?.contains(p)) return null;
+    const range = document.createRange(); range.selectNodeContents(p); range.setEnd(el,offset);
+    return Number(p.dataset.at) + range.toString().length;
+  }
+  function readRange() {
+    const sel=getSelection();
+    if (!sel?.rangeCount || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    const start=offsetAt(range.startContainer,range.startOffset), end=offsetAt(range.endContainer,range.endOffset);
+    return start!==null && end!==null && end>start ? {start,end,rect:range.getBoundingClientRect()} : null;
+  }
+  function wordAt(x,y) {
+    const target = document.elementFromPoint(x,y);
+    if (!target || !current?.contains(target)) return null;
+    const p = target.closest('[data-at]');
+    if (!p) return null;
+    const pos = document.caretPositionFromPoint?.(x,y);
+    const caret = pos ? null : document.caretRangeFromPoint?.(x,y);
+    const el = pos?.offsetNode ?? caret?.startContainer, off = pos?.offset ?? caret?.startOffset;
+    if (!el || el.nodeType !== Node.TEXT_NODE || !p.contains(el)) return null;
+    const absolute = offsetAt(el,off), base = Number(p.dataset.at);
+    for (const match of p.textContent.matchAll(wordsPattern)) {
+      const start = base + match.index, end = start + match[0].length;
+      if (absolute < start) break;
+      if (absolute > end) continue;
+      const walker = document.createTreeWalker(p,NodeFilter.SHOW_TEXT);
+      const r = document.createRange(); let count=base, entered=false, textNode;
+      while ((textNode=walker.nextNode())) {
+        const next=count + textNode.length;
+        if (!entered && start < next) { r.setStart(textNode,start-count); entered=true; }
+        if (entered && end <= next) { r.setEnd(textNode,end-count); break; }
+        count=next;
+      }
+      if (!entered) continue;
+      for (const rect of r.getClientRects()) if (x >= rect.left-2 && x <= rect.right+2 && y >= rect.top-3 && y <= rect.bottom+3)
+        return {start,end,rect};
+    }
+    return null;
+  }
+  function sentenceFor(range) {
+    const story = src.chapters[index.pages[pageNumber].chapter];
+    const left = src.text.slice(Math.max(story.start, range.start-230),range.start).split(/[.!?]\s+|\n+/).at(-1);
+    const right = src.text.slice(range.end,Math.min(story.end,range.end+230)).match(/^[^.!?\n]*[.!?]?/)?.[0] || '';
+    return (left + src.text.slice(range.start,range.end) + right).trim();
+  }
+  async function study(range, quick=false) {
+    if (!range) return;
+    const text=src.text.slice(range.start,range.end).trim();
+    if (!text) return;
+    if (text.length>4000) { ctx.toast?.('Выбери отрывок короче 4000 символов'); return; }
+    const kind = [...text.matchAll(wordsPattern)].length===1 ? 'word' : 'phrase';
+    const rect=range.rect; hideBubble(); clearSelection();
+    const request = ++bubbleSerial;
+    if (quick && rect) { bubble.textContent = text + '…'; place(bubble,rect); }
+    try {
+      const page = pageNumber+1;
+      const translated = await ctx.studySelection({text,sentence:sentenceFor(range),book,page,position:{page,anchor:range.start},kind,quick});
+      if (disposed) return;
+      known = new Set((state.getWords() || []).map(x=>clean(x.word || '')));
+      if (request!==bubbleSerial) return;
+      repaint();
+      if (quick && rect) {
+        bubble.textContent = translated || 'Перевод пока не найден'; place(bubble,rect);
+        bubbleTimer=setTimeout(hideBubble,5000);
+      }
+    } catch { if (request===bubbleSerial) { hideBubble(); ctx.toast?.('Не удалось получить перевод'); } }
+  }
+  function applyMark(range, erase=false) {
+    if (!range || range.end<=range.start) return;
+    const updated = [];
+    for (const m of marks) {
+      if (m.end<=range.start || m.start>=range.end) { updated.push(m); continue; }
+      if (m.start<range.start) updated.push({...m,end:range.start});
+      if (m.end>range.end) updated.push({...m,start:range.end});
+    }
+    if (!erase) updated.push({start:range.start,end:range.end,color});
+    updated.sort((a,b)=>a.start-b.start);
+    marks=[];
+    for (const m of updated) {
+      const last=marks.at(-1);
+      if (last && m.color===last.color && last.end===m.start) last.end=m.end;
+      else marks.push({...m});
+    }
+    state.setMarks(book.id,0,marks); preview=null; clearSelection(); repaint();
+  }
+  function updateActions() {
+    const r=readRange();
+    if (!r || motion) { if (!pointer) { actions.hidden=true; activeRange=null; } return; }
+    activeRange=r; hideBubble(); place(actions,r.rect);
+  }
+  function selectionButton(label, fn) {
+    const b=node('button','',label); b.type='button'; b.lang='ru';
+    on(b,'pointerdown', e=>e.preventDefault());
+    on(b,'click',()=> { const range=readRange() || activeRange; if(range) fn(range); });
+    actions.append(b);
+  }
+  selectionButton('Перевести',r=>study(r));
+  selectionButton('Маркер',r=>applyMark(r));
+  selectionButton('Копировать',async r=>{
+    const text=src.text.slice(r.start,r.end);
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+      else if (!document.execCommand('copy')) throw Error();
+      ctx.toast?.('Текст скопирован'); clearSelection();
+    } catch { ctx.toast?.('Выбери «Скопировать» в меню выделения'); }
+  });
+  on(document,'selectionchange',()=> { clearTimeout(actionTimer); actionTimer=setTimeout(updateActions,90); });
+  on(root,'copy', e=>{
+    const r=readRange(); if (!r || !e.clipboardData) return;
+    e.clipboardData.setData('text/plain',src.text.slice(r.start,r.end)); e.preventDefault();
+  });
+  function cancelMotion() {
+    if (motion) { motion.abort(); motion=null; }
+    for (const el of root.querySelectorAll(':scope > .tr-page')) if (el!==current) el.remove();
+  }
+  async function show(number, animated=true, originY=.78) {
+    const working=index;
+    if (!working || disposed) return;
+    number=Math.max(0, Math.trunc(Number(number)||0));
+    const serial=++actionSerial;
+    await working.ensure(()=>working.pages.length>number);
+    if (disposed || working!==index || serial!==actionSerial || !working.pages.length) return;
+    const dest=Math.min(number,working.pages.length-1);
+    if (current && dest===pageNumber) return;
+    const previous=current, dir=dest>=pageNumber?1:-1;
+    cancelMotion(); hideBubble(); clearSelection(); preview=null; pointer=null;
+    current=makePage(working.pages[dest]); root.insertBefore(current,measure);
+    pageNumber=dest; currentAnchor=working.pages[dest].start;
+    publish();
+    if (animated && previous && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const turn=new AbortController(); motion=turn;
+      try { await textTurns.animateTextTurn(previous,current,dir,{signal:turn.signal,originY}); }
+      finally { previous.remove(); if (motion===turn) motion=null; }
+    } else previous?.remove();
+  }
+  async function layout() {
+    if (disposed) return;
+    const {width,height}=getSize();
+    if(width<10 || height<20) return;
+    const key=[width,height,font].join(':');
+    if (key===layoutKey) return;
+    layoutKey=key; const rev=++layoutSerial; actionSerial++;
+    const anchor=currentAnchor, initialPage=current ? pageNumber : Math.max(0, (typeof saved==='number' ? saved : saved.page || 1)-1);
+    cancelMotion(); cancelBackground(); clearSelection(); hideBubble(); preview=null; pointer=null;
+    if (index) index.stopped=true;
+    const working=makeIndex(src,measure,width,height); index=working;
+    if (anchor!==null) await working.ensure(()=>working.pages.at(-1)?.end>anchor);
+    else await working.ensure(()=>working.pages.length>initialPage);
+    if(disposed || rev!==layoutSerial) return;
+    pageNumber=anchor!==null ? pageAt(working.pages,anchor) : Math.min(initialPage,working.pages.length-1);
+    currentAnchor=anchor!==null ? clamp(anchor,working.pages[pageNumber].start,working.pages[pageNumber].end-1) : working.pages[pageNumber].start;
+    const next=makePage(working.pages[pageNumber]);
+    if(current) current.replaceWith(next); else root.insertBefore(next,measure);
+    current=next; publish(); scheduleBackground(working);
+  }
+  function requestLayout() { cancelAnimationFrame(resizeJob); resizeJob=requestAnimationFrame(()=>layout()); }
+  function finishDrag(p, commit) {
+    const drag=p?.drag;
+    if (!drag) return;
+    if (commit) {
+      current=drag.next; pageNumber=drag.dest; currentAnchor=index.pages[pageNumber].start;
+      publish();
+    }
+    drag.sheet.settle(commit).finally(()=>{
+      if (drag.next!==current) drag.next.remove();
+      if (drag.prev!==current) drag.prev.remove();
+      if (motion===drag.abort) motion=null;
+    });
+  }
+  function pointerDown(e) {
+    if (!e.isPrimary || pointer) {
+      finishDrag(pointer,false); pointer=null;
+      if(preview) {preview=null;repaint();}
+      return;
+    }
+    if (!e.target.closest?.('.tr-page') || (e.pointerType==='mouse' && e.button!==0)) return;
+    if (motion) cancelMotion();
+    const paint=tool==='marker'||tool==='erase', area=root.getBoundingClientRect();
+    const gutter=e.clientX-area.left<18 || area.right-e.clientX<18;
+    const word=paint&&!gutter ? wordAt(e.clientX,e.clientY) : null;
+    const now=performance.now();
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastTime:now,speed:0,when:now,word,gutter,
+      skip:!paint && !!readRange(),mouse:e.pointerType==='mouse'};
+    if(word) { e.preventDefault(); root.setPointerCapture?.(e.pointerId); }
+  }
+  function pointerMove(e) {
+    const p=pointer;
+    if (!p || e.pointerId!==p.id) return;
+    if (p.word) {
+      const r=wordAt(e.clientX,e.clientY); if(!r) return;
+      const start=Math.min(p.word.start,r.start),end=Math.max(p.word.end,r.end);
+      if (p.paint && preview?.start===start && preview.end===end) return;
+      if (Math.hypot(e.clientX-p.x,e.clientY-p.y)<5 && !p.paint) return;
+      p.paint=true; preview={start,end}; repaint(); return;
+    }
+    const dx=e.clientX-p.x, dy=e.clientY-p.y, now=performance.now();
+    if (!p.drag) {
+      if (p.skip || (p.mouse && !p.gutter) || readRange() || now-p.when>430) return;
+      if (Math.abs(dy)>12 && Math.abs(dy)>Math.abs(dx)) {p.skip=true;return;}
+      if (Math.abs(dx)<9 || Math.abs(dx)<Math.abs(dy)*1.4) return;
+      const dir=dx<0?1:-1, dest=pageNumber+dir;
+      if (dest<0 || !index) return;
+      if (dest>=index.pages.length && !index.done) index.step();
+      if (!index.pages[dest] || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const area=root.getBoundingClientRect(), abort=new AbortController();
+      const next=makePage(index.pages[dest]);root.insertBefore(next,measure);
+      const sheet=textTurns.beginTextTurn?.(current,next,dir,{signal:abort.signal,originY:clamp((p.y-area.top)/area.height,0,1)});
+      if (!sheet) {next.remove();return;}
+      hideBubble();clearSelection();motion=abort;
+      p.drag={sheet,dir,dest,next,prev:current,abort,width:area.width};
+      root.setPointerCapture?.(e.pointerId);
+    }
+    const d=p.drag;
+    p.speed=-d.dir*(e.clientX-p.lastX)/Math.max(1,now-p.lastTime);
+    p.lastTime=now; p.lastX=e.clientX;
+    d.sheet.update(clamp(-d.dir*dx/d.width,0,1));
+  }
+  function pointerUp(e) {
+    if (!pointer || e.pointerId!==pointer.id) return;
+    const p=pointer; pointer=null;
+    if (p.word) { suppressClick=Date.now()+450; applyMark(preview || p.word,tool==='erase'); return; }
+    if (p.drag) {
+      const d=p.drag, distance=-d.dir*(e.clientX-p.x)/d.width, recent=performance.now()-p.lastTime<140;
+      suppressClick=Date.now()+450;
+      finishDrag(p,!(recent&&p.speed<-.45) && (distance>=.31 || (distance>=.12&&recent&&p.speed>.5)));
+      return;
+    }
+    if (p.skip || readRange() || (p.mouse && !p.gutter)) return;
+    const dx=e.clientX-p.x, dy=e.clientY-p.y;
+    if (Math.abs(dx)<Math.min(58,root.clientWidth*.17) || Math.abs(dx)<Math.abs(dy)*1.5) return;
+    suppressClick=Date.now()+450;
+    const rect=root.getBoundingClientRect();
+    show(pageNumber+(dx<0?1:-1),true,clamp((p.y-rect.top)/rect.height,0,1));
+  }
+  on(root,'pointerdown',pointerDown);
+  on(root,'pointermove',pointerMove);
+  on(root,'pointerup',pointerUp);
+  on(root,'pointercancel',()=>{finishDrag(pointer,false);pointer=null;if(preview){preview=null;repaint();}});
+  on(root,'click',e=>{
+    if(tool!=='dictionary' || Date.now()<suppressClick || readRange() || !current?.contains(e.target)) return;
+    const r=wordAt(e.clientX,e.clientY); if(r) study(r,true);
+  });
+  const observer=typeof ResizeObserver==='function' ? new ResizeObserver(requestLayout) : null;
+  observer?.observe(root); on(window,'resize',requestLayout);
+  const controller = {
+    next:()=>show(pageNumber+1),prev:()=>show(pageNumber-1),goTo:n=>show(Number(n)-1),
+    async getContents() {
+      let working=index;
+      if (!working) { await layout(); working=index; }
+      if(!working) return [];
+      await working.ensure(()=>false);
+      if(disposed || working!==index) return [];
+      publish();
+      return src.chapters.map(chapter=>({title:chapter.title, page:pageAt(working.pages,chapter.start)+1}));
+    },
+    setFontSize(px) {
+      const n=clamp(Number(px)||23,16,44); if(n===font) return;
+      font=n; root.style.setProperty('--tr-font-size',n+'px'); requestLayout();
+    },
+    fit:()=>requestLayout(),
+    setTool(mode,newColor,applyExisting=false) {
+      const r=readRange() || activeRange;
+      if (colors[newColor]) color=newColor;
+      tool=['read','marker','erase','dictionary'].includes(mode)?mode:'read'; suppressClick=0;
+      root.dataset.tool=tool;
+      if (r && applyExisting && (tool==='marker'||tool==='erase')) applyMark(r,tool==='erase');
+      else if(r && applyExisting && tool==='dictionary') study(r);
+      else {clearSelection();hideBubble();}
+    },
+    setTheme(theme) {root.dataset.theme=theme || 'day';},
+    back() {
+      if (!actions.hidden || !bubble.hidden || readRange()) { clearSelection();hideBubble();return true; }
+      return false;
+    },
+    destroy() {
+      if(disposed) return;
+      disposed=true; layoutSerial++; actionSerial++; if(index) index.stopped=true;
+      observer?.disconnect(); events.abort(); cancelMotion(); cancelBackground();
+      cancelAnimationFrame(resizeJob); clearSelection(); hideBubble(); root.remove();
+    },
+  };
+  if(ctx.signal?.aborted) controller.destroy();
+  else ctx.signal?.addEventListener('abort',controller.destroy,{once:true});
+  await layout(); if(!current && !disposed) { await raf(); await layout(); }
+  return controller;
+}
