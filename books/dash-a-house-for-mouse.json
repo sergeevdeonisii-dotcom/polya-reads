@@ -1,0 +1,31 @@
+{
+  "level": "A1",
+  "title": "A House for Mouse",
+  "subtitle": "Мышонок ночует у щенка, попугая и рыбки в поисках тёплого и сухого дома.",
+  "author": "Michele Fry",
+  "source": "https://bookdash.github.io/bookdash-books/a-house-for-mouse/en/",
+  "license": "CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+  "credit": "A House for Mouse — Michele Fry, Amy Uzzell, Jennifer Jacobs.\nCreators credited by the publisher: Michele Fry (Writer), Jennifer Jacobs (Designer), Amy Richards (Uzzell) (Illustrator).\nOriginally published by Book Dash. https://bookdash.org/books/a-house-for-mouse/\nEnglish edition: https://bookdash.github.io/bookdash-books/a-house-for-mouse/en/\nCC BY 4.0 · https://creativecommons.org/licenses/by/4.0/\nFull English story. This text edition omits interior illustrations, normalises whitespace and adds a Russian description and an estimated reading level.\nOriginal Book Dash front cover, resized and padded for this shelf: https://bookdash.org/wp-content/uploads/2014/09/a-house-for-mouse_front-cover_20140908.jpg",
+  "stories": [
+    {
+      "title": "A House for Mouse",
+      "paragraphs": [
+        "Mouse was looking for a new house.",
+        "This looks like a nice house.",
+        "“You can come and sleep with me,” said Puppy.",
+        "“Thank you,” said Mouse.",
+        "That night, Mouse’s dreams were bouncy and muddy.",
+        "“You can come and sleep with me,” said Parrot.",
+        "“Thank you,” said Mouse.",
+        "That night, Mouse’s dreams were noisy and wild.",
+        "“You can come and sleep with me,” said Fish.",
+        "“Thank you,” said Mouse.",
+        "That night, Mouse’s dreams were cold and wet.",
+        "Mouse needed somewhere warm and dry.",
+        "Mouse found a bookshelf nearby.",
+        "That night, Mouse had warm and cosy dreams."
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

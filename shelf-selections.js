@@ -16,7 +16,18 @@ export function selections(books) {
   const byId = new Map(books.map(b => [b.id, b]));
   const pick = ids => ids.map(id => byId.get(id)).filter(Boolean);
   const starters = books.filter(b => b.level === 'A1' || b.level === 'A2');
+  const recent = books.filter(b => b.added && ['A1', 'A2', 'B1'].includes(b.level));
+  const latest = recent.reduce((date,b) => b.added > date ? b.added : date, '');
+  const arrivals = recent.filter(b=>b.added===latest);
+  const byLevel = ['A1','A2','B1'].map(level => arrivals.filter(b=>b.level===level));
+  const featured = pick(['dash-a-house-for-mouse','dash-amazing-daisy','gradednet-voa-princess-of-mars',
+    'dash-the-best-thing-ever','dash-little-ants-big-plan','elt-voa-leaf','lidanew-0029']);
+  const mixed = new Set(featured.filter(b=>arrivals.includes(b)));
+  for (let i=0; byLevel.some(group => i<group.length); i++) {
+    for (const group of byLevel) if (group[i]) mixed.add(group[i]);
+  }
   return [
+    {key: 'new', title: 'Новинки · A1–B1', books: [...mixed]},
     {key: 'editor', title: 'Выбор редакции', books: pick(chosen)},
     {key: 'start', title: 'Для первого чтения', books: [...new Set([...pick(shortStories), ...starters])]},
     {key: 'travel', title: 'Тайны и путешествия', books: pick(journeys)},

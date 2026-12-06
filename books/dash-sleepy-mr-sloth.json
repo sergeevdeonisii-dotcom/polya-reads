@@ -1,0 +1,41 @@
+{
+  "level": "A2",
+  "title": "Sleepy Mr Sloth",
+  "subtitle": "Сонный ленивец ищет ветку для ночлега. То на ней обедает жираф, то сама ветка оказывается змеёй.",
+  "author": "Paul Kennedy",
+  "source": "https://bookdash.github.io/bookdash-books/sleepy-mr-sloth/en/",
+  "license": "CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+  "credit": "Sleepy Mr Sloth — Graham Paterson, Paul Kennedy, Nick Mulgrew.\nCreators credited by the publisher: Graham Paterson (Illustrator), Paul Kennedy (Writer), Nick Mulgrew (Designer), Arthur Attwell (Editor).\nOriginally published by Book Dash. https://bookdash.org/books/sleepy-mr-sloth/\nEnglish edition: https://bookdash.github.io/bookdash-books/sleepy-mr-sloth/en/\nCC BY 4.0 · https://creativecommons.org/licenses/by/4.0/\nFull English story. This text edition omits interior illustrations, normalises whitespace and adds a Russian description and an estimated reading level.",
+  "stories": [
+    {
+      "title": "Sleepy Mr Sloth",
+      "paragraphs": [
+        "One day, Mr Sloth came to visit. He said:",
+        "I’m sleepy! I need a good branch for a bed!",
+        "I’m quite good at climbing. I know how to swing.",
+        "But sleeping’s my favourite, favourite thing!",
+        "This branch looks lovely! I think I’ll sleep here.",
+        "And you? Don’t you think that’s a splendid idea?",
+        "Oh no, Mr Sloth! A giraffe’s eating there!",
+        "He might think you’re lunch and start nibbling your hair!",
+        "This branch looks lovely! I think I’ll sleep here.",
+        "And you? Don’t you think that’s a splendid idea?",
+        "Oh no, Mr Sloth! There’s a beehive right there!",
+        "You’ll never get sleep with those bees everywhere!",
+        "This branch looks lovely! I think I’ll sleep here.",
+        "And you? Don’t you think that’s a splendid idea?",
+        "Oh no, Mr Sloth, that’s a snake over there!",
+        "Not a branch! Poor old snake. You gave him quite a scare.",
+        "This branch looks lovely! I think I’ll sleep here.",
+        "And you? Don’t you think that’s a splendid idea?",
+        "Oh no, Mr Sloth! There’s a bird squawking there!",
+        "You’ll never get sleep with that noise in the air!",
+        "Try climb one more branch, Mr Sloth! they all said.",
+        "And that branch was just the right one for his bed.",
+        "The bird and the snake, the giraffe and each bee",
+        "were happy to have Mr Sloth in their tree."
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

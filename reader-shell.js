@@ -328,6 +328,19 @@ export async function openReader(host, book, ctx) {
       body.append(textButton('Об издании',()=>{
         const info=sheet('Об издании');
         info.append(el('h3','',book.title));
+        if (book.id.startsWith('dash-')) {
+          const publisher = el('a','sheet-source');
+          publisher.href = 'https://bookdash.org/';
+          publisher.target = '_blank';
+          publisher.rel = 'noopener';
+          const logo = el('img');
+          logo.src = new URL('art/book-dash.webp',document.baseURI).href;
+          logo.alt = 'Book Dash — сайт издателя';
+          logo.width = 150;
+          logo.height = 75;
+          publisher.append(logo);
+          info.append(publisher);
+        }
         for(const value of [book.author,book.subtitle,book.credit,book.license]) if(value)info.append(el('p','',value));
         if(book.source) {
           const urls=book.source.match(/https?:\/\/[^\s<>]+/g)||[];

@@ -1,0 +1,26 @@
+{
+  "level": "A1",
+  "title": "Father and son",
+  "subtitle": "Отец и сын несут домой найденный чемодан. Вдруг внутри что-то шевелится.",
+  "author": "Frista Nattabira",
+  "credit": "Father and son — Frista Nattabira.\nAfrican Storybook. English text provided by the Global African Storybook Project.\nOriginal illustrations: Wiehan de Jager, João Carlos Brito.\nCC BY 4.0 · https://creativecommons.org/licenses/by/4.0/\nEnglish source: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0011_father-and-son.md\nLicense record: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/README.md\nComplete English text, reflowed for reading. Original illustrations are omitted.",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0011_father-and-son.md",
+  "stories": [
+    {
+      "title": "Father and son",
+      "paragraphs": [
+        "There was a man called Nsangabisibe.",
+        "This man had a son. The son's name was Mudduawulira.",
+        "One day the man said to his son, \"Let's go for a walk.\"",
+        "On the way, they saw a very nice suitcase. It was packed full.",
+        "The man got very excited. He said to Mudduawulira, \"Pick it up and we will take it home.\"",
+        "The son did what the father told him to do. Mudduawulira put the suitcase on his head and carried it.",
+        "On the way home, a snake slithered out of the suitcase. It landed on Mudduawulira's feet!",
+        "Father and son were both very scared. Mudduawulira dropped the suitcase. They ran away very fast!"
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

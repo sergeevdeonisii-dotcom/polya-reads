@@ -1,0 +1,26 @@
+{
+  "level": "A1",
+  "title": "My teacher",
+  "subtitle": "Девочке нравятся цветные бусины в косах учительницы. Дома она обращается к маме с просьбой.",
+  "author": "Zimbili Dlamini, Hlengiwe Zondi",
+  "credit": "My teacher — Zimbili Dlamini, Hlengiwe Zondi.\nAfrican Storybook. English text provided by the Global African Storybook Project.\nEnglish translation: Zimbili Dlamini, Hlengiwe Zondi.\nOriginal illustrations: Jesse Pietersen.\nCC BY 3.0 · https://creativecommons.org/licenses/by/3.0/\nEnglish source: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0217_my-teacher.md\nLicense record: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/README.md\nComplete English text, reflowed for reading. Original illustrations are omitted.",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "source": "https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0217_my-teacher.md",
+  "stories": [
+    {
+      "title": "My teacher",
+      "paragraphs": [
+        "I love my teacher.",
+        "She is beautiful. She is a good teacher. She is kind and patient.",
+        "She has braided her hair very nicely today.",
+        "She has decorated her hair with colourful beads.",
+        "Her beads are green, white, red, and yellow.",
+        "Mom, please would you braid my hair like my teacher's?",
+        "When I am older I will also put beads in my hair.",
+        "I will grow up to be just like my teacher!"
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

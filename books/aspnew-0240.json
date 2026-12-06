@@ -1,0 +1,30 @@
+{
+  "level": "A1",
+  "title": "Pendo our cow",
+  "subtitle": "После школы Ндало ухаживает за коровой Пендо. Почему он каждый день говорит ей спасибо?",
+  "author": "Ruth Odondi",
+  "credit": "Pendo our cow — Ruth Odondi.\nAfrican Storybook. English text provided by the Global African Storybook Project.\nOriginal illustrations: Rob Owen.\nCC BY 3.0 · https://creativecommons.org/licenses/by/3.0/\nEnglish source: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0240_pendo-our-cow.md\nLicense record: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/README.md\nComplete English text, reflowed for reading. Original illustrations are omitted.",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "source": "https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0240_pendo-our-cow.md",
+  "stories": [
+    {
+      "title": "Pendo our cow",
+      "paragraphs": [
+        "This is Ndalo.",
+        "Ndalo likes to read books.",
+        "This is Pendo.",
+        "Pendo likes to eat carrots.",
+        "Ndalo grazes Pendo after school.",
+        "He gives fresh water to Pendo.",
+        "Father gives grain to Pendo.",
+        "He milks Pendo every day.",
+        "Pendo gives a lot of milk.",
+        "Father sells Pendo's milk.",
+        "Ndalo drinks fresh milk every day.",
+        "He says, \"Thank you Pendo!\""
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

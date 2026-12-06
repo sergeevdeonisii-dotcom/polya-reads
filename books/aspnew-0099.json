@@ -1,0 +1,30 @@
+{
+  "level": "A1",
+  "title": "Azizi the doll",
+  "subtitle": "Азизи получает конфеты и цветы, но никогда не говорит «спасибо». Так проходит день любимой куклы.",
+  "author": "Lawrence A. Konjuro",
+  "credit": "Azizi the doll — Lawrence A. Konjuro.\nAfrican Storybook. English text provided by the Global African Storybook Project.\nEnglish translation: l.\nOriginal illustrations: Natalie Propa.\nCC BY 3.0 · https://creativecommons.org/licenses/by/3.0/\nEnglish source: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0099_azizi-the-doll.md\nLicense record: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/README.md\nComplete English text, reflowed for reading. Original illustrations are omitted.",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "source": "https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0099_azizi-the-doll.md",
+  "stories": [
+    {
+      "title": "Azizi the doll",
+      "paragraphs": [
+        "This is Azizi. Azizi is my doll.",
+        "I like Azizi because he always smiles.",
+        "After I wake up I wash my face. Then I look for Azizi.",
+        "When I find Azizi I brush his hair.",
+        "When I eat breakfast I feed Azizi.",
+        "When I eat sweets I give one to Azizi.",
+        "But Azizi never eats his sweet. I wonder why!",
+        "I walk around the compound picking flowers.",
+        "I give a flower to Azizi. But he never says, \"Thank you.\"",
+        "I wash Azizi clean before my mother bathes me.",
+        "I dress Azizi in red because I love the colour red.",
+        "When I go to sleep, I lay Azizi beside me."
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

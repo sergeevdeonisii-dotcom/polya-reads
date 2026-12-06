@@ -1,0 +1,34 @@
+{
+  "level": "A2",
+  "title": "The day we saw the rainbow",
+  "subtitle": "Увидев радугу, Коболе и Нено спорят, кто развесил в небе ткань или разлил краску.",
+  "author": "Ursula Nafula",
+  "credit": "The day we saw the rainbow — Ursula Nafula.\nAfrican Storybook. English text provided by the Global African Storybook Project.\nOriginal illustrations: Wiehan de Jager.\nCC BY 4.0 · https://creativecommons.org/licenses/by/4.0/\nEnglish source: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0051_the_day-we-saw-rainbow.md\nLicense record: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/README.md\nComplete English text, reflowed for reading. Original illustrations are omitted.",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0051_the_day-we-saw-rainbow.md",
+  "stories": [
+    {
+      "title": "The day we saw the rainbow",
+      "paragraphs": [
+        "My name is Kobole.",
+        "I live in a small village.",
+        "I was out picking fruits when I saw something I had never seen before.",
+        "There were colourful lines in the sky.",
+        "I dropped all the fruit and ran to tell people at home.",
+        "People were standing outside surprised.",
+        "I said happily, \"It is a beautiful sheet hanging from the sky.\" \"No! I think someone is pouring paint from the sky.\" Neno said.",
+        "Some people agreed with me. Others thought Neno was right.",
+        "We began to argue.",
+        "A man from a faraway village said, \"You are all wrong.\"",
+        "We shouted, \"Tell us what it is if we are wrong.\"",
+        "The stranger said, \"It is the rainbow.",
+        "Have you never seen the rainbow before?\"",
+        "We asked the stranger, \"What is a r-a-i-n-b-o-w?\"",
+        "Neno asked, \"Is it ours? Can we keep it here?\"",
+        "We never got answers to our questions because the man had left."
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

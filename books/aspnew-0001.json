@@ -1,0 +1,29 @@
+{
+  "level": "A1",
+  "title": "A very tall man",
+  "subtitle": "Высокий человек пытается устроиться поудобнее в мире, где даже кровать ему коротка.",
+  "author": "Cornelius Gulere",
+  "credit": "A very tall man — Cornelius Gulere.\nAfrican Storybook. English text provided by the Global African Storybook Project.\nOriginal illustrations: Catherine Groenewald.\nCC BY 3.0 · https://creativecommons.org/licenses/by/3.0/\nEnglish source: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0001_a-very-tall-man.md\nLicense record: https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/README.md\nComplete English text, reflowed for reading. Original illustrations are omitted.",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "source": "https://github.com/global-asp/asp-source/blob/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba/en/0001_a-very-tall-man.md",
+  "stories": [
+    {
+      "title": "A very tall man",
+      "paragraphs": [
+        "His hoe was too short.",
+        "His doorway was too low.",
+        "His bed was too short.",
+        "His bicycle was too short.",
+        "This man was too tall!",
+        "He made a very long hoe handle.",
+        "He made very high door frames.",
+        "He made a very long bed.",
+        "He bought a very high bicycle.",
+        "He sat on a very high chair. He ate with a very long fork.",
+        "He left his house and lived in a big forest. He lived for many years."
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

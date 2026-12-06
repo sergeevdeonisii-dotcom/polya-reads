@@ -1,0 +1,34 @@
+{
+  "level": "A1",
+  "title": "Shongololo’s Shoes",
+  "subtitle": "Многоножка ищет свою обувь. Каждый встреченный зверь советует спросить у кого-нибудь другого.",
+  "author": "Jacqui L’Ange",
+  "source": "https://bookdash.github.io/bookdash-books/shongololos-shoes/en/",
+  "license": "CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+  "credit": "Shongololo’s Shoes — Marteli Kleyn, Megan Lotter, Jacqui L'Ange.\nCreators credited by the publisher: Megan Lötter (Illustrator), Marteli Kleyn (Designer), Judith Browne (Editor), Jacqui L’Ange (Writer).\nOriginally published by Book Dash. https://bookdash.org/books/shongololos-shoes/\nEnglish edition: https://bookdash.github.io/bookdash-books/shongololos-shoes/en/\nCC BY 4.0 · https://creativecommons.org/licenses/by/4.0/\nFull English story. This text edition omits interior illustrations, normalises whitespace and adds a Russian description and an estimated reading level.",
+  "stories": [
+    {
+      "title": "Shongololo’s Shoes",
+      "paragraphs": [
+        "Where are all my shoes?",
+        "I know I left them here!",
+        "I haven’t seen your shoes.",
+        "Go ask Snail!",
+        "No shoes here.",
+        "Go ask Giraffe.",
+        "I’m in a hurry – go ask Frog.",
+        "Shoes? How many?",
+        "Go ask Flamingo.",
+        "Seen your shoes?",
+        "No, not me.",
+        "Will I ever find my shoes?",
+        "Shoes, eh? You should ask the Monkeys",
+        "We’re busy. Go ask Owl, she knows everything!",
+        "Hello hello?",
+        "Hmm. I have an idea. Why don’t you ask Lion?",
+        "These are yours? I’ll give them all back if you come to my party!"
+      ]
+    }
+  ],
+  "added": "2026-12-03"
+}

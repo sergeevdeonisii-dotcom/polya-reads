@@ -311,7 +311,7 @@ export function openShelf(host, ctx) {
     const id='shelf-heading-'+selection.key;
     const title=node('h2','',selection.title);title.id=id;
     const all=action('','shelf-all',()=>navigate('collection',{collection:selection.key},true));
-    all.append(node('span','','Все'),shelfIcon('chevron'));
+    all.append(node('span','','Все ' + selection.books.length),shelfIcon('chevron'));
     all.setAttribute('aria-label','Все книги: '+selection.title);
     heading.append(title,all);
     const row=node('div','shelf-rail');
