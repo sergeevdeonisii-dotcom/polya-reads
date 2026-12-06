@@ -1,5 +1,5 @@
 import { selections, shelfIcon } from './shelf-selections.js';
-import { printEditionLink, wordCountText } from './print-edition.js';
+import { pageCountText, printEditionLink, wordCountText } from './print-edition.js';
 
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'C2 Pro', 'C3'];
 const screenStates = new WeakMap();
@@ -47,7 +47,7 @@ function searchKey(value) {
 
 // Imported files never leave IndexedDB. Render only visible covers and keep the
 // short thumbnail cache scoped to the current reader's state object.
-async function firstPageCover(state, book) {
+async function firstPageCover(state, book, onPageCount) {
   const pdfAssets = new URL('assets/pdfjs/', document.baseURI);
   const pdfjs = await import(new URL('pdf.mjs', pdfAssets).href);
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.mjs', pdfAssets).href;
@@ -59,6 +59,7 @@ async function firstPageCover(state, book) {
       iccUrl: new URL('iccs/', pdfAssets).href, isEvalSupported: false, enableXfa: false,
       disableWorkerRendering: true, useWorkerFetch: false});
     const pdf = await task.promise;
+    onPageCount(pdf.numPages);
     const page = await pdf.getPage(1);
     const base = page.getViewport({scale: 1});
     const viewport = page.getViewport({scale: Math.min(256 / base.width, 405 / base.height)});
@@ -94,11 +95,19 @@ export function openShelf(host, ctx, initialCollection) {
         if (disposed || !slot.isConnected) continue;
         if (!cache.has(book.id)) {
           let result;
-          try { result = await firstPageCover(state, book); } catch { result = null; }
+          try {
+            result = await firstPageCover(state, book, count => {
+              book.filePages = count;
+              for (const label of shelf.querySelectorAll('.shelf-page-count[data-import-id]')) {
+                if (label.dataset.importId === book.id) label.textContent = pageCountText(count);
+              }
+            });
+          } catch { result = null; }
           if (cache.size >= 64) cache.delete(cache.keys().next().value);
-          cache.set(book.id, result);
+          cache.set(book.id, {image: result, pages: book.filePages});
         }
-        if (cache.get(book.id) && slot.isConnected) putCover(slot, book, cache.get(book.id));
+        const image = cache.get(book.id)?.image;
+        if (image && slot.isConnected) putCover(slot, book, image);
       }
     } finally { running = false; }
   }
@@ -128,7 +137,7 @@ export function openShelf(host, ctx, initialCollection) {
   function cover(book, hero = false) {
     const slot = node('span', 'shelf-cover');
     slot.setAttribute('aria-hidden', 'true');
-    const url = book.cover || cache.get(book.id);
+    const url = book.cover || cache.get(book.id)?.image;
     if (url) {
       putCover(slot, book, url);
       if (hero) slot.firstChild.loading = 'eager';
@@ -143,6 +152,13 @@ export function openShelf(host, ctx, initialCollection) {
     return slot;
   }
   const positions = new Map(ctx.books.map(b => [b.id, state.getProgress(b.id)]));
+  function pageCountLabel(book) {
+    const count = book.imported ? book.filePages || cache.get(book.id)?.pages || positions.get(book.id)?.total : book.bodyPages;
+    const label = node('span', 'shelf-page-count', pageCountText(count));
+    label.title = book.imported ? 'Страницы исходного PDF' : 'Страницы основного текста в формате A5';
+    if (book.imported) label.dataset.importId = book.id;
+    return label;
+  }
   const touched = b => positions.get(b.id)?.updatedAt || (b.imported && b.updatedAt) || 0;
   const editions = [...ctx.books].sort((a,b) => touched(b) - touched(a));
   const editorial = selections(ctx.books);
@@ -243,7 +259,7 @@ export function openShelf(host, ctx, initialCollection) {
     const pos = positions.get(book.id);
     const meta = [book.edition || (book.level ? 'Уровень '+book.level : 'PDF'), wordCountText(book)].filter(Boolean).join(' · ');
     const art = cover(book);
-    button.append(art,node('span','shelf-book-title',bookTitle(book)),node('small','shelf-book-meta',meta));
+    button.append(art,node('span','shelf-book-title',bookTitle(book)),pageCountLabel(book),node('small','shelf-book-meta',meta));
     if(!rail && pos?.page>0) button.append(node('span','shelf-caption',pageText(pos)),bar(pos));
     const save = iconAction('bookmark','В избранное','shelf-save',()=>toggleFavorite(book));
     noteFavorite(save,book);
@@ -274,7 +290,8 @@ export function openShelf(host, ctx, initialCollection) {
         fragment.append(chip(label,view.mine===key,()=>{view.mine=key;renderFilters();renderBody();},key==='favorites'?'bookmark':null));
       }
     } else {
-      for (const [key,label] of [['all','Каталог'],...levels.map(l=>[l,l]),['pdf','PDF'],['minepdf','Мои PDF']]) {
+      const availableLevels = levels.filter(level => editions.some(book => book.level === level));
+      for (const [key,label] of [['all','Каталог'],...availableLevels.map(l=>[l,l]),['pdf','PDF'],['minepdf','Мои PDF']]) {
         const active = view.tab==='search' && view.scope===key;
         fragment.append(chip(label,active,()=>{
           if(key==='minepdf'){navigate('mine',{mine:'pdf'},true);return;}
@@ -297,7 +314,7 @@ export function openShelf(host, ctx, initialCollection) {
     const read=action('','shelf-read',()=>open(book));
     read.setAttribute('aria-label','Читать The Sounding Line');
     read.append(node('span','','Читать'),shelfIcon('arrow'));
-    copy.append(node('span','shelf-feature-meta','Приключения · B1'),node('h2','',book.title),
+    copy.append(node('span','shelf-feature-meta','Приключения · B1'),node('h2','',book.title),pageCountLabel(book),
       node('p','shelf-feature-blurb','Шесть писем и карта, которой нельзя верить.'),read);
     hero.append(img,copy);body.append(hero);
   }
@@ -306,7 +323,7 @@ export function openShelf(host, ctx, initialCollection) {
     const p = positions.get(recent.id);
     const b=action('','shelf-resume',()=>open(recent));
     const detail=node('span','shelf-resume-detail');
-    detail.append(node('small','','Продолжить чтение'),node('strong','',bookTitle(recent)),
+    detail.append(node('small','','Продолжить чтение'),node('strong','',bookTitle(recent)),pageCountLabel(recent),
       node('span','shelf-resume-page',pageText(p)));
     if(p.total>0) detail.append(bar(p));
     b.append(cover(recent,true),detail,shelfIcon('chevron'));body.append(b);

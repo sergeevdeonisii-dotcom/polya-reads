@@ -151,6 +151,8 @@
   margin-top: 8px; color: var(--shop-paper);
 }
 .shelf-book-meta { -webkit-line-clamp: 2; color: var(--shop-muted); font-size: 12px; line-height: 1.32; margin-top: 3px; }
+.shelf-page-count { display: block; margin-top: 3px; color: var(--shop-paper); font: 600 13px/1.35 var(--sans, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
+.shelf-page-count:empty { display: none; }
 .shelf-print-link {
   display: inline-flex; align-items: center; min-height: 32px;
   color: var(--shop-paper); font: 12px/1.35 var(--sans, sans-serif);
