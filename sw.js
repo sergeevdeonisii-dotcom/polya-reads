@@ -1,6 +1,6 @@
 'use strict';
 
-const release = '19505e3258600ce13bee';
+const release = 'a6b3b8c38e3d31bdc9b5';
 const scope = self.registration.scope;
 const cacheName = 'polya-public-v1:' + scope;
 const manifestKey = new URL('offline-manifest.json?build=' + release, scope).href;
