@@ -1,0 +1,60 @@
+{
+  "level": "A2",
+  "title": "The Starry Messenger",
+  "subtitle": "Ночь за ночью Галилей рисует Луну и точки у Юпитера. Попробуй по его записям догадаться, что же он увидел.",
+  "author": "Galileo Galilei · adapted by Polya",
+  "source": "https://library.si.edu/digital-library/book/sidereusnuncius00gali",
+  "credit": "An original short English adaptation of Galileo Galilei’s Sidereus Nuncius (Venice, 1610), based on the telescope experiments, lunar observations, star maps and dated Jupiter records. The comparisons for the reader are new. Historical observations were cross-checked against Edward Stafford Carlos’s 1880 English translation: https://www.gutenberg.org/ebooks/46036 . Modern explanations and names were checked with NASA: https://science.nasa.gov/moon/viewing-tips/ and https://science.nasa.gov/jupiter/jupiter-moons/ganymede/exploration/ . A2 is an editorial reading estimate.",
+  "license": "Historical work and 1880 translation in the public domain. New English retelling for the Polya library.",
+  "added": "2026-12-03",
+  "stories": [
+    {
+      "title": "A Tower in a Tube",
+      "paragraphs": [
+        "In 1609, news came to Galileo in Italy. Someone in the Netherlands had made a piece of glass that could help a person see far away. Or was it two pieces of glass? Galileo wanted to find out how the thing worked. He knew about glass from the little round pieces that people wore in front of their eyes. A piece with a special shape is called a lens.",
+        "He put two lenses into a long tube. They had different shapes. When he held his eye at one end, a distant object looked nearer. He made better tubes and tried again. There was a simple way to test one. Look at a building across the town. The eye can see a tower, but can it see the small windows in the tower? Look through the tube. Count those windows. The tower is still in the same place. Now the eye can see much more of it.",
+        "The instrument we call a telescope was useful to people watching ships at sea. Galileo had another place in mind. At night, when there were no more windows to count, he could turn his telescope towards the Moon."
+      ]
+    },
+    {
+      "title": "An Island of Light",
+      "paragraphs": [
+        "From a street in town the Moon looks smooth. Through his telescope Galileo saw a very different place. He looked closely at the line between the bright part of the Moon and the dark part. In some places the line went one way, then the other. There were little dark spaces inside the bright part. There were also bright points well inside the dark part. What could make one of those points shine?",
+        "Think of a village beside a tall mountain. Early in the morning the people below are still in shadow. High above them, the top of the mountain catches the first light of the Sun. Someone far away might see that bright top all by itself. A little later, sunlight reaches the ground around it too.",
+        "Galileo watched a bright point on the Moon. Over time, more of the land around it came into the light. The bright point joined the bright part of the Moon. A high place with a long shadow could explain what he had seen. The line in his telescope was morning or evening moving across a world with mountains. He drew what it looked like while the shadows were still there."
+      ]
+    },
+    {
+      "title": "A Message from Earth",
+      "paragraphs": [
+        "On another evening, look at the Moon when its bright part is very thin. Sometimes you can see more than the bright curve. There is a quiet grey light on the rest of the round face. Once you notice it, the two ends of the bright curve seem to hold a whole Moon between them. Galileo asked where the grey light came from.",
+        "Start with a wall beside a window. On a sunny day, light can fall on a pale wall outside and then come in through the window. You can read your book in that light even if the Sun cannot shine on your desk. The light has changed direction on its way to you.",
+        "Something like this happens in space. Sunlight falls on Earth. Our world sends some of it back into space. Some reaches the side of the Moon that is having its night. Then a little light comes back from the Moon to a person on Earth. We call this earthshine. Imagine that you could stand on that dark part of the Moon. Up in your sky, Earth would be big and bright. From your street at home, you are seeing a little of its light come back."
+      ]
+    },
+    {
+      "title": "Too Many Stars for One Map",
+      "paragraphs": [
+        "Galileo also wanted to draw the stars. He chose Orion, the group of stars that people picture as a hunter. You can often find it by looking for three stars in a short line. They mark the hunter’s belt. Drawing all of Orion seemed like a good job for a clear night. Then Galileo looked through his glass. The job had suddenly grown much bigger.",
+        "There were so many small stars around the familiar bright ones that he changed his plan. He would draw just the belt and the part called the sword. On his map he made the old, familiar stars large. He used smaller marks for the ones his glass had shown him. A person looking at the page could find the bright belt first. They could then use those three stars to look for the others.",
+        "What about the pale band of light called the Milky Way? To the eye it can look like a cloud that goes across the sky. Through his telescope, many tiny points appeared in it. A whole crowd of distant stars was giving that band much of its light. A pencil and one sheet of paper suddenly seemed very small."
+      ]
+    },
+    {
+      "title": "Three Dots on the Wrong Side",
+      "paragraphs": [
+        "On the evening of 7 January 1610, Galileo saw Jupiter through his telescope. Near the bright planet he could see three much smaller lights. Two were on its east side. One was on its west side. They formed an almost straight line. He thought they were ordinary stars far behind Jupiter. At first he did not pay much attention to the spaces between them.",
+        "On 8 January he looked again. All three lights were on the west side. The spaces between them were nearly equal. Imagine drawing that second line under the first one in a notebook. If the dots were distant stars, had Jupiter gone past two of them in one day? That was a strange journey for the planet to make.",
+        "Galileo wanted one more look. On the next night clouds covered the sky. Nothing went into his notebook that could answer his question. On 10 January the sky gave him another chance. This time there were two lights, both on the east side. Galileo began to think again about the small lights themselves. Perhaps one could hide behind the planet. Perhaps their own movements explained the changes. Now he took great care to mark exactly where each one was."
+      ]
+    },
+    {
+      "title": "Four Companions",
+      "paragraphs": [
+        "On 13 January Galileo could finally see four little lights at the same time. Three stood to the west of Jupiter. One stood to the east. After that he kept looking, sometimes more than once in a night. A dot could change its place in just a few hours. Yet the little group stayed close to Jupiter as the planet travelled across the sky.",
+        "Think of a person walking down a path with a dog. The dog can run ahead, fall behind and come up on the other side. After a while the person and the dog are both far down the path. Now imagine four small worlds going round a large world while all five move on together. That is what the dots were doing. We call the four moons Io, Europa, Ganymede and Callisto.",
+        "In March Galileo’s small book came out in Venice. His readers could turn from the drawings of mountains to the map of stars and then to his lines of dots. There was something they could do after closing the book. With a good telescope and several clear evenings, they could watch Jupiter for themselves. The next page of the story was still moving in the sky."
+      ]
+    }
+  ]
+}

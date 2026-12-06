@@ -140,7 +140,7 @@ async function render(next) {
       const readCtx=Object.create(ctx);readCtx.initialPosition=next.position || state.getProgress(book.id);
       if(n===revision)instance=await openReader(host,book,readCtx);
     } else if(next.name==='dictionary') instance=await openVocabulary(host,ctx,next.section);
-    else instance=await openShelf(host,ctx);
+    else instance=await openShelf(host,ctx,next.collection);
     const owned=instance||{};
     const dispose=()=>{try{owned.destroy?.();}finally{if(blobUrl)URL.revokeObjectURL(blobUrl);}};
     if(n===revision)controller={back:()=>owned.back?.()===true,destroy:dispose};
@@ -172,9 +172,11 @@ async function start() {
   // Keep the host back button, browser back and the on-screen controls consistent.
   if(!history.state?.polyaShell) history.pushState({polyaShell:true},'','');
   historyArmed=true;
-  const id=new URL(location.href).searchParams.get('book') || tg?.initDataUnsafe?.start_param;
+  const params=new URL(location.href).searchParams;
+  const id=params.get('book') || tg?.initDataUnsafe?.start_param;
   const initial=id&&books.find(b=>b.id===id);
   if(initial){screens.push({name:'home'});await render({name:'reader',book:initial});}
+  else if(id==='orbit' || params.get('collection')==='orbit')await render({name:'home',collection:'orbit'});
   else await home();
 }
 window.addEventListener('popstate',()=>{

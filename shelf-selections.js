@@ -16,6 +16,8 @@ export function selections(books) {
   const byId = new Map(books.map(b => [b.id, b]));
   const pick = ids => ids.map(id => byId.get(id)).filter(Boolean);
   const starters = books.filter(b => b.level === 'A1' || b.level === 'A2');
+  const orbit = books.filter(b => b.id.startsWith('orbit-'));
+  const orbitFirst = pick(['orbit-apollo13','orbit-three-questions','orbit-starry-messenger','orbit-handbook','orbit-moon-trip','orbit-flatland']);
   const recent = books.filter(b => b.added && ['A1', 'A2', 'B1'].includes(b.level));
   const latest = recent.reduce((date,b) => b.added > date ? b.added : date, '');
   const arrivals = recent.filter(b=>b.added===latest);
@@ -27,6 +29,7 @@ export function selections(books) {
     for (const group of byLevel) if (group[i]) mixed.add(group[i]);
   }
   return [
+    {key: 'orbit', title: 'Космос и философия', books: [...new Set([...orbitFirst, ...orbit])]},
     {key: 'new', title: 'Новинки · A1–B1', books: [...mixed]},
     {key: 'editor', title: 'Выбор редакции', books: pick(chosen)},
     {key: 'start', title: 'Для первого чтения', books: [...new Set([...pick(shortStories), ...starters])]},

@@ -71,12 +71,12 @@ async function firstPageCover(state, book) {
   }
 }
 
-export function openShelf(host, ctx) {
+export function openShelf(host, ctx, initialCollection) {
   const shelf = node('section', 'polya-shelf');
   const content = node('div', 'shelf-content');
   const state = ctx.state;
   const scroller = node('div', 'shelf-scroll');
-  const view = screenStates.get(state) || {tab: 'home', scope: 'all', query: '', collection: '', mine: 'all',
+  const view = screenStates.get(state) || {tab: initialCollection ? 'collection' : 'home', scope: 'all', query: '', collection: initialCollection || '', mine: 'all',
     sort: 'shelf', scroll: 0, rails: {}, from: null};
   screenStates.set(state, view);
   if (!privateCovers.has(state)) privateCovers.set(state, new Map());

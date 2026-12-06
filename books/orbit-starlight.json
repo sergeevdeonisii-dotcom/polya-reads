@@ -1,0 +1,64 @@
+{
+  "level": "B1",
+  "title": "The Story of the Sun, Moon, and Stars",
+  "subtitle": "Лея оформляет выставку в обсерватории. Как подписать далёкую звезду, если о ней известно только одно — до нас дошёл её свет?",
+  "author": "Agnes Giberne · adapted by Polya",
+  "source": "https://www.gutenberg.org/ebooks/77004",
+  "credit": "An original short adaptation of Agnes Giberne’s The Story of the Sun, Moon, and Stars. It connects the opening discussion of nearby worlds to the later chapters on many suns, Algol, star distances, the Milky Way, reading light and stellar photography. Lea, Jo and their exhibition are new. Modern explanations and measurements were checked with NASA’s Stellar Parallax (https://science.nasa.gov/asset/hubble/stellar-parallax/), Hubble Glossary (https://science.nasa.gov/mission/hubble/multimedia/hubble-glossary/), account of Algol (https://science.nasa.gov/solar-system/skywatching/night-sky-network/spooky-stargazing/) and Webb spectroscopy guide (https://science.nasa.gov/mission/webb/science-overview/science-explainers/spectroscopy-101-types-of-spectra-and-spectroscopy/). B1 is an editorial reading estimate.",
+  "license": "Historical book in the public domain. Project Gutenberg ebook 77004. New English retelling for the Polya library.",
+  "added": "2026-12-03",
+  "stories": [
+    {
+      "title": "Names for Lights",
+      "paragraphs": [
+        "Lea had one job before visitors came to the little observatory on Friday. She had to write labels for six pictures. She could do that. On a photograph of the full Moon she wrote, “The nearest star to Earth.” Jo, who worked at the observatory, read it over her shoulder. He gave her another piece of card. “Keep both,” he said. “By Friday you'll know which one to put up.”",
+        "That evening Lea waited outside. The Sun had gone behind the hill, but there was still daylight. Later the Moon rose. She could see dark shapes on its face. It looked like a lamp someone had carried into the sky. Yet a lamp makes its own light. The Moon is a ball of rock. Sunlight falls on its pale ground and reaches our eyes from there. Even on the brightest moonlit night, the light began in the Sun.",
+        "Lea crossed out the word “star”. On another card she put the name of the nearest star. That was the Sun itself. Other stars make their own light too, but they are so far away that they usually look like points. Giberne called them distant suns. Lea looked at the first tiny point in the evening sky. How much could anyone learn from a point?"
+      ]
+    },
+    {
+      "title": "A Question of Colour",
+      "paragraphs": [
+        "The second photograph showed Orion, the hunter. A loop of thread marked two of its bright stars. One was orange-red and the other blue-white. Had the photographer put those colours into the picture? Lea found the same two stars in a book and read their names. Betelgeuse was the red one and Rigel the blue one. On a clear winter evening she went out and saw a difference with her own eyes.",
+        "The colour of a star gives us a clue to the temperature at its surface. A red star usually has a cooler surface than a blue one, though even a cool star is far hotter than a kitchen oven. For a moment Lea thought she could use the photograph to say which star was nearer. The brighter one looked close enough to be in front of the other.",
+        "A bicycle light appeared outside the gate. Beyond it, a lamp lit the road at the other end of the field. Both seemed quite bright. She knew the bicycle light was close, because she knew the gate. Without the gate or the field, how could she tell? A powerful light far away can look as bright as a weak one nearby. Lea could put the names and colours on her label. Distance would have to wait for better evidence."
+      ]
+    },
+    {
+      "title": "A Journey without Leaving the Garden",
+      "paragraphs": [
+        "For the third label, Jo handed her two pictures of the same piece of sky. One was taken in January and the other in July. A nearby star seemed to have moved a little against stars much farther away. To see the change, Lea had to put the pictures on top of each other and lift the top one again and again.",
+        "Jo held up a pencil in front of the window. Lea closed her left eye and then her right. The pencil seemed to jump across the houses outside. He put it farther from her face and she tried again. This time the jump was smaller. Her two eyes gave her two places to look from. The pencil had stayed in his hand.",
+        "Earth gives astronomers two places to look from too. In half a year our planet travels to the other side of the Sun. The tiny change in a nearby star's apparent position is called parallax. Once you know the distance between your two observing places, that change can help you find the distance to the star. The farther the star, the smaller the change.",
+        "Lea wrote “Two views, six months apart” under the pictures. She had stood in the same little garden in January. By July the whole garden had travelled an extraordinary distance."
+      ]
+    },
+    {
+      "title": "The Star That Missed a Beat",
+      "paragraphs": [
+        "The fourth picture looked like a row of cups drawn by a child. A line ran along the top, dropped into a cup, climbed out, went along and dropped again. There was a name under it. Algol. Giberne had asked her readers to watch that very star. Sometimes it grew dimmer for a few hours. Then it came back to its usual brightness.",
+        "Lea took a ruler and measured from the bottom of one cup to the bottom of the next. Along the page, the distance stood for time. The big dips came a little less than three days apart. A passing cloud might hide a star for a moment, but clouds could hardly keep that promise, year after year. What could?",
+        "Algol is a system of stars. Two close members travel around each other. From our direction, the dimmer one passes in front of the brighter one. Some light is hidden. After a few hours it reaches us again. There is also a third star in the system, farther from that close pair. People watching the sky before cameras had already noticed the regular change.",
+        "Lea turned the paper over and drew the close pair side by side. Next she drew one in front of the other. Visitors could lift her little flap of paper to see what lay behind the dips."
+      ]
+    },
+    {
+      "title": "A Dark Line in a Rainbow",
+      "paragraphs": [
+        "While the house slept, a thin band of moonlight lay on Lea's bedroom floor. It looked almost colourless. In the observatory the next day, the fifth picture showed light spread out into colours, with fine dark lines across the band. It was a picture of starlight too. A special instrument had separated that light into a long strip, a spectrum.",
+        "Why were there lines in it? Light from the hot inner layers of a star passes through gas farther out. Different gases take up light at particular colours. Where less light gets through, a dark line appears. Lea imagined several musicians playing a tune. If the same notes were missing every time, someone with a good ear might recognise which instrument had stopped. Scientists have a much more exact way to do this with light.",
+        "In a laboratory they measure where the lines belonging to different materials appear. Then they compare those positions with the lines from a star. Several matching lines can show that the same material is present. In this way astronomers find hydrogen in distant suns without bringing a single drop or stone back to Earth.",
+        "Lea nearly covered a dark line with her label. She moved the card below the picture. The mark that looked like a fault was exactly what visitors needed to see."
+      ]
+    },
+    {
+      "title": "What a Photograph Keeps",
+      "paragraphs": [
+        "The last photograph showed a crowded part of the Milky Way. Lea could not find a clear place to put a label on it. Wherever she tried, she covered more stars. The funny thing was that she had looked up at that part of the sky the night before. She had seen a soft patch of light and only a few separate stars.",
+        "When Giberne wrote her book, a camera could collect starlight on a glass plate. The telescope had to follow the sky as Earth turned. During a long exposure, light from the same very faint star kept reaching the same small place on the plate. A mark grew there. The eye cannot keep adding the light from earlier minutes in that way. Today electronic cameras collect light for astronomers. They still need time to show faint things well.",
+        "On Friday a child stood in front of the photograph. “Is that what I would see tonight?” he asked. Lea took him to the window and showed him where to look after dark. From inside our galaxy, the Milky Way can look like a pale road across the sky. In the photograph he could see some of the stars that made the road.",
+        "She gave him her spare piece of card. On the front he drew the patch he hoped to see. He left the back empty for what he would actually find."
+      ]
+    }
+  ]
+}
