@@ -23,7 +23,8 @@ export function createReadingGoal(ctx, sheets) {
   let timer = null, midnightTimer = null, entry = null;
   let startWall = null, startTick = null;
   const tg = window.Telegram?.WebApp;
-  let telegramActive = tg?.isActive !== false;
+  const hostVisibility = Boolean(tg?.isVersionAtLeast?.('8.0'));
+  let telegramActive = !hostVisibility || tg.isActive !== false;
   const listeners = new AbortController();
   const listen = (on, event, fn) => on.addEventListener(event, fn, {signal:listeners.signal});
 
@@ -141,7 +142,7 @@ export function createReadingGoal(ctx, sheets) {
     if(durations.includes(saved)) target=saved;
     paint();
   });
-  if (tg?.isVersionAtLeast?.('8.0')) { tg.onEvent('activated',activate);tg.onEvent('deactivated',deactivate); }
+  if (hostVisibility) { tg.onEvent('activated',activate);tg.onEvent('deactivated',deactivate); }
   return {
     mount,
     reading(value) { if (!disposed) { reading=Boolean(value);sync(); } },
@@ -149,7 +150,7 @@ export function createReadingGoal(ctx, sheets) {
       if (disposed) return;
       reading=false;sync();disposed=true;
       clearTimeout(midnightTimer);listeners.abort();entry?.button.remove();entry=null;
-      if (tg?.isVersionAtLeast?.('8.0')) {tg.offEvent('activated',activate);tg.offEvent('deactivated',deactivate);}
+      if (hostVisibility) {tg.offEvent('activated',activate);tg.offEvent('deactivated',deactivate);}
     }
   };
 }
