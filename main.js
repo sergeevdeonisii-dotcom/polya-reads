@@ -1,10 +1,10 @@
-import {createStore} from './store.js?app=3d3b4647fbf152f2';
-import {openShelf} from './shelf.js?app=3d3b4647fbf152f2';
-import {openReader} from './reader-shell.js?app=3d3b4647fbf152f2';
-import {openVocabulary} from './vocabulary.js?app=3d3b4647fbf152f2';
-import {translateWord,translatePhrase} from './translate.js?app=3d3b4647fbf152f2';
-import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=3d3b4647fbf152f2';
-import {createReadingGoal} from './reading-goal.js?app=3d3b4647fbf152f2';
+import {createStore} from './store.js?app=10954943bde45403';
+import {openShelf} from './shelf.js?app=10954943bde45403';
+import {openReader} from './reader-shell.js?app=10954943bde45403';
+import {openVocabulary} from './vocabulary.js?app=10954943bde45403';
+import {translateWord,translatePhrase} from './translate.js?app=10954943bde45403';
+import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=10954943bde45403';
+import {createReadingGoal} from './reading-goal.js?app=10954943bde45403';
 
 const app=document.querySelector('#app'), tg=window.Telegram?.WebApp;
 const telegram=Boolean(tg?.initData || tg?.platform && tg.platform!=='unknown');

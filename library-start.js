@@ -65,7 +65,7 @@ async function start() {
     window.addEventListener('pageshow', event => { if (event.persisted) checkUpdate(); });
     window.addEventListener('polya-check-update', () => checkUpdate(true));
   }
-  await import('./main.js?app=3d3b4647fbf152f2');
+  await import('./main.js?app=10954943bde45403');
 }
 
 start().catch(() => {

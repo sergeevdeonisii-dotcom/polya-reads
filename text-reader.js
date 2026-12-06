@@ -1,4 +1,4 @@
-import * as textTurns from './text-turn.js?app=3d3b4647fbf152f2';
+import * as textTurns from './text-turn.js?app=10954943bde45403';
 
 const colors = {yellow:'#f7d45b', green:'#8ed4a4', blue:'#87c2f3', pink:'#f2a5bd', purple:'#b7a1e6'};
 const wordsPattern = /[\p{L}\p{M}\p{N}]+(?:['’\u2010\u2011-][\p{L}\p{M}\p{N}]+)*/gu;

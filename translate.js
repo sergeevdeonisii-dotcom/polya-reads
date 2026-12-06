@@ -1,5 +1,5 @@
-import { irregularGroups, verbGroups, separable } from './word-forms.js?app=3d3b4647fbf152f2';
-import { inferTranslation } from './translation-engine.js?app=3d3b4647fbf152f2';
+import { irregularGroups, verbGroups, separable } from './word-forms.js?app=10954943bde45403';
+import { inferTranslation } from './translation-engine.js?app=10954943bde45403';
 
 const assets = new URL('./assets/', import.meta.url);
 const nounMarkers = new Set('a an the my your his her its our their this that'.split(' '));

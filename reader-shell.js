@@ -1,6 +1,6 @@
-import {openPdf} from './pdf-reader.js?app=3d3b4647fbf152f2';
-import {openText} from './text-reader.js?app=3d3b4647fbf152f2';
-import {printEditionLink, wordCountText} from './print-edition.js?app=3d3b4647fbf152f2';
+import {openPdf} from './pdf-reader.js?app=10954943bde45403';
+import {openText} from './text-reader.js?app=10954943bde45403';
+import {printEditionLink, wordCountText} from './print-edition.js?app=10954943bde45403';
 
 const colors = [
   ['yellow', 'Жёлтый', '#f7d45b'], ['green', 'Зелёный', '#8ed4a4'],
