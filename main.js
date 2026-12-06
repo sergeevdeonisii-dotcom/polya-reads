@@ -9,7 +9,20 @@ const app=document.querySelector('#app'), tg=window.Telegram?.WebApp;
 const telegram=Boolean(tg?.initData || tg?.platform && tg.platform!=='unknown');
 const uid=tg?.initDataUnsafe?.user?.id;
 // This identifier partitions device storage. No server trusts it as authentication.
-const state=createStore(telegram && uid ? 'telegram-'+uid : 'browser');
+function profileNamespace() {
+  if(!telegram)return 'browser';
+  if(uid)return 'telegram-'+uid;
+  // Some Telegram launch modes omit the user. Keep their temporary data out of other profiles.
+  const anonymous='telegram-guest-'+crypto.randomUUID();
+  try {
+    const key='polya-anonymous-tab';
+    const existing=sessionStorage.getItem(key);
+    if(existing)return existing;
+    sessionStorage.setItem(key,anonymous);
+  } catch { /* The current session can still keep an isolated namespace. */ }
+  return anonymous;
+}
+const state=createStore(profileNamespace());
 let books=[], catalog=[], route={name:'home'}, revision=0, controller=null;
 let theme='day', toastTimer, historyArmed=false;
 const screens=[];
