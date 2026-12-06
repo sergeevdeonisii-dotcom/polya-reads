@@ -1,4 +1,5 @@
 import { selections, shelfIcon } from './shelf-selections.js';
+import { printEditionLink, wordCountText } from './print-edition.js';
 
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'C2 Pro', 'C3'];
 const screenStates = new WeakMap();
@@ -240,7 +241,7 @@ export function openShelf(host, ctx, initialCollection) {
     tile.dataset.bookId = book.id;
     const button = action('','shelf-book',()=>open(book));
     const pos = positions.get(book.id);
-    const meta = book.edition || (book.level ? 'Уровень '+book.level : 'PDF');
+    const meta = [book.edition || (book.level ? 'Уровень '+book.level : 'PDF'), wordCountText(book)].filter(Boolean).join(' · ');
     const art = cover(book);
     button.append(art,node('span','shelf-book-title',bookTitle(book)),node('small','shelf-book-meta',meta));
     if(!rail && pos?.page>0) button.append(node('span','shelf-caption',pageText(pos)),bar(pos));
@@ -249,6 +250,11 @@ export function openShelf(host, ctx, initialCollection) {
     const saveLayer=node('span','shelf-save-layer');
     saveLayer.append(save);
     tile.append(button,saveLayer);
+    const printLink = printEditionLink(book, true);
+    if (printLink) {
+      printLink.className='shelf-print-link';
+      tile.append(printLink);
+    }
     if (book.imported && !rail) {
       const rm = action('Убрать PDF','shelf-remove',()=>ctx.removeImport(book));
       rm.setAttribute('aria-label','Убрать с полки «'+book.title+'»'); tile.append(rm);

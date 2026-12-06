@@ -1,5 +1,6 @@
 import {openPdf} from './pdf-reader.js';
 import {openText} from './text-reader.js';
+import {printEditionLink, wordCountText} from './print-edition.js';
 
 const colors = [
   ['yellow', 'Жёлтый', '#f7d45b'], ['green', 'Зелёный', '#8ed4a4'],
@@ -328,6 +329,13 @@ export async function openReader(host, book, ctx) {
       body.append(textButton('Об издании',()=>{
         const info=sheet('Об издании');
         info.append(el('h3','',book.title));
+        const words=wordCountText(book);
+        if(words)info.append(el('p','',words));
+        const printLink=printEditionLink(book);
+        if(printLink) {
+          printLink.className='sheet-source';
+          info.append(printLink);
+        }
         if (book.id.startsWith('dash-')) {
           const publisher = el('a','sheet-source');
           publisher.href = 'https://bookdash.org/';
