@@ -7,7 +7,7 @@
   if (!bridge) return;
   window.ReaderBridge = bridge;
   let zoom = 1, x = 0, y = 0, pinch = null, pan = null, ignoreClickUntil = 0;
-  let outline = null, queued = 0;
+  let outline = null, queued = 0, closed = false;
   const css = document.createElement('style');
   css.textContent = [
     '#stage {position:absolute; left:var(--pdf-x,0px); top:var(--pdf-y,0px); width:var(--pdf-area,100%);height:var(--pdf-area,100%)}',
@@ -151,17 +151,22 @@
     }
     return outline;
   }
+  function close() {
+    if (closed) return;
+    closed = true;
+    if (queued) cancelAnimationFrame(queued);
+    if (typeof stopWebTurns === 'function') stopWebTurns();
+    if (typeof opening !== 'undefined' && opening) opening.destroy().catch(() => {});
+  }
+  addEventListener('pagehide', event => { if (!event.persisted) close(); });
   window.polyaPdfPage = {
-    setZoom, getContents,
+    setZoom, getContents, getZoom: () => zoom, get closed() { return closed; },
     back() {
       const actions = document.querySelector('#selectionActions');
       if (actions && !actions.hidden) { window.reader?.clearSelection(); return true; }
       if (zoom > 1) { setZoom(1); return true; }
       return false;
     },
-    close() {
-      if (queued) cancelAnimationFrame(queued);
-      if (typeof opening !== 'undefined' && opening) opening.destroy().catch(() => {});
-    }
+    close
   };
 })();

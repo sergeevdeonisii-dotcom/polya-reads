@@ -96,6 +96,7 @@ function tell(message) {
 }
 
 function showFailure(message, cause) {
+  if (window.polyaPdfPage?.closed) return;
   console.warn(message, cause && cause.message);
   tell(message);
   bridge('onError', message);
@@ -371,7 +372,9 @@ function readPageInk(state) {
   const native = window.ReaderBridge;
   if (native && typeof native.pageInk === 'function') {
     try {
-      const ink = JSON.parse(native.pageInk(token, state.number));
+      const raw = native.pageInk(token, state.number);
+      const ink = JSON.parse(raw);
+      state.webInk = raw;
       if (ink && Array.isArray(ink.words) && Array.isArray(ink.annotations)) {
         const cached = inkFor(state.number);
         cached.words = wordList(ink.words);
@@ -744,16 +747,7 @@ function setReadingTheme(id) {
   if (view) setSurround(view.paperTone);
   // The curl holds raster snapshots. Refresh both sides if a theme changes
   // while a turn is settling or waiting for the neighbouring page.
-  if (turn?.renderer && view) {
-    const t = turn;
-    t.renderer.dispose();
-    for (const canvas of [t.front,t.under]) if (canvas) canvas.width = canvas.height = 0;
-    t.frontTone = view.paperTone;
-    t.front = snapshot(view,t.frame,t.scale,false);
-    t.under = t.state ? snapshot(t.state,t.frame,t.scale,true) : null;
-    t.renderer = new window.PageCurl(t.overlay,t.front,t.under || t.front,t.direction,t.grabY,ReaderAppearance.reverse);
-    drawCurl(t,t.progress);
-  }
+  if (turn?.renderer) refreshFoldTheme(turn);
 }
 
 function present(state, resetScroll) {
@@ -766,7 +760,7 @@ function present(state, resetScroll) {
   if (previous && previous.number !== state.number) lastDirection = Math.sign(state.number - previous.number);
   state.paper.classList.remove('preparing');
   state.paper.removeAttribute('aria-hidden');
-  dispose(previous);
+  retainPrevious(previous, state);
   tell(state.textUnavailable ? 'Эта страница открыта как изображение. Текстовый слой недоступен.' : '');
   scanNote.hidden = state.textUnavailable || Boolean(state.index?.words.length);
   fitDuringResize(state, pageArea());
@@ -774,18 +768,7 @@ function present(state, resetScroll) {
   state.detail = new window.PageZoomDetail(state);
   bridge('onPageChanged', state.number, book.numPages);
   if (!previous) window.PageCurl?.warmUp?.();
-  clearTimeout(preloadTimer);
-  preloadTimer = setTimeout(() => {
-    if (turn || state !== view || desiredPage !== state.number || document.hidden) return;
-    warmTurnImage(state);
-    const neighbor = state.number + lastDirection;
-    if (neighbor >= 1 && neighbor <= book.numPages) {
-      const job = getPrepared(neighbor);
-      job.promise.then(ready => {
-        if (ready && !turn && preparedJob === job && state === view) warmTurnImage(ready);
-      }).catch(() => {});
-    }
-  }, 80);
+  preloadNeighbors(state);
 }
 
 async function renderPage(job) {
@@ -816,6 +799,7 @@ async function renderPage(job) {
     paper.append(canvas, marks, colored, focus, layer);
     stage.appendChild(paper);
     const state = { paper, canvas, layer, marks, annotations: colored, focus, page, viewport, number };
+    state.areaWidth = width; state.areaHeight = height;
     job.state = state;
     const transform = [canvas.width / viewport.width, 0, 0, canvas.height / viewport.height, 0, 0];
     state.renderTask = page.render({ canvas, canvasContext: canvas.getContext('2d', {alpha:false}), viewport, transform, recordImages:true });
@@ -849,24 +833,6 @@ async function renderPage(job) {
     return state;
 }
 
-function getPrepared(number) {
-  const { width, height } = pageArea();
-  if (preparedJob?.number === number && preparedJob.width === width && preparedJob.height === height) return preparedJob;
-  if (preparedJob) {
-    preparedJob.cancelled = true;
-    dispose(preparedJob.state);
-  }
-  const job = { number, width, height, cancelled: false };
-  preparedJob = job;
-  job.promise = renderPage(job).catch(error => {
-    if (job.cancelled) return null;
-    if (preparedJob === job) preparedJob = null;
-    dispose(job.state);
-    throw error;
-  });
-  return job;
-}
-
 function frameOf(paper) {
   const r = paper.getBoundingClientRect();
   const v = window.visualViewport;
@@ -883,6 +849,7 @@ function turnScale(frame) {
 }
 
 function discardTurnImage(state) {
+  state.webRevision = (state.webRevision || 0) + 1;
   if (state.turnImage) state.turnImage.width = state.turnImage.height = 0;
   state.turnImage = null;
 }
@@ -945,92 +912,253 @@ function snapshot(state, frame, scale, incoming) {
   return image;
 }
 
+// Included in the Mini App's PDF reader by prepare_pdf_web.py. PDF.js owns the
+// stationary pages; the curl borrows flattened images until its compositor is detached.
+let retainedJob = null;
+const fitForCurl = () => !window.polyaPdfPage.closed && window.polyaPdfPage.getZoom() < 1.02;
+const clamp = n => Math.max(0, Math.min(1, n));
+
+function matchesArea(job, number, width, height) {
+  return job && job.number === number && job.width === width && job.height === height;
+}
+
+function releaseJob(job) {
+  if (!job) return;
+  job.cancelled = true;
+  if (job.state && job.state !== view) dispose(job.state);
+}
+
+function startJob(number, width, height) {
+  const job = {number, width, height, cancelled:false};
+  job.promise = renderPage(job).catch(error => {
+    if (job.cancelled) return null;
+    if (preparedJob === job) preparedJob = null;
+    if (retainedJob === job) retainedJob = null;
+    dispose(job.state);
+    throw error;
+  });
+  return job;
+}
+
+function getPrepared(number) {
+  const {width, height} = pageArea();
+  if (matchesArea(preparedJob, number, width, height)) return preparedJob;
+  releaseJob(preparedJob);
+  if (matchesArea(retainedJob, number, width, height)) {
+    preparedJob = retainedJob;
+    retainedJob = null;
+  } else {
+    preparedJob = startJob(number, width, height);
+  }
+  return preparedJob;
+}
+
+function retainPrevious(old, current) {
+  if (!old || old === current) return;
+  if (Math.abs(old.number-current.number) !== 1 || !fitForCurl() ||
+      old.areaWidth !== current.areaWidth || old.areaHeight !== current.areaHeight) {
+    dispose(old);
+    releaseJob(retainedJob);
+    retainedJob = null;
+    return;
+  }
+  releaseJob(retainedJob);
+  old.detail?.dispose();
+  old.detail = null;
+  old.paper.classList.remove('curlFront', 'curlUnder');
+  old.paper.classList.add('preparing');
+  old.paper.setAttribute('aria-hidden', 'true');
+  retainedJob = {number:old.number, width:old.areaWidth, height:old.areaHeight,
+    cancelled:false, state:old, promise:Promise.resolve(old)};
+}
+
+function updateInkAndTheme(state) {
+  themePage(state);
+  const raw = window.ReaderBridge.pageInk(token, state.number);
+  if (raw !== state.webInk) readPageInk(state);
+}
+
+function preloadNeighbors(current) {
+  clearTimeout(preloadTimer);
+  const idle = () => !turn && view === current && desiredPage === current.number && !document.hidden && fitForCurl();
+  preloadTimer = setTimeout(async () => {
+    if (!idle()) return;
+    warmTurnImage(current);
+    const directions = [lastDirection, -lastDirection];
+    for (const dir of directions) {
+      if (!idle()) return;
+      const n = current.number + dir;
+      if (n < 1 || n > book.numPages) continue;
+      const {width,height} = pageArea();
+      let job;
+      if (dir === lastDirection) job = getPrepared(n);
+      else {
+        if (!matchesArea(retainedJob, n, width, height)) {
+          releaseJob(retainedJob);
+          retainedJob = startJob(n, width, height);
+        }
+        job = retainedJob;
+      }
+      try {
+        const ready = await job.promise;
+        if (ready && !job.cancelled && idle()) {
+          updateInkAndTheme(ready);
+          warmTurnImage(ready);
+        }
+      } catch { /* The requested page will be retried if the reader actually needs it. */ }
+    }
+  }, 50);
+}
+
+function releaseFold(t, cache) {
+  t.renderer?.dispose();
+  t.renderer = null;
+  t.overlay?.remove();
+  t.overlay = null;
+  function finish(state, image, revision) {
+    if (!image) return;
+    if (cache && state && state.paper.isConnected && state.webRevision === revision && fitForCurl()) {
+      // Reusing the last fold lets the user immediately swipe back without
+      // allocating a second copy of either page. The mini reader never scrolls its window.
+      discardTurnImage(state);
+      state.turnImage = image;
+      state.turnImageKey = turnImageKey(state, t.frame, t.scale, false);
+    } else image.width = image.height = 0;
+  }
+  finish(t.origin, t.front, t.frontRevision);
+  finish(t.state, t.under, t.underRevision);
+  t.front = t.under = null;
+}
+
 function closeCurl() {
   if (!turn) return;
   const t = turn;
-  view?.paper.classList.remove('curlFront');
-  t.state?.paper.classList.remove('curlUnder');
   turn = null;
+  clearTimeout(t.delay);
   cancelAnimationFrame(t.raf);
   cancelAnimationFrame(t.dragFrame);
-  t.renderer?.dispose();
-  t.overlay?.remove();
-  for (const canvas of [t.front, t.under]) if (canvas) canvas.width = canvas.height = 0;
+  releaseFold(t, true);
+  t.origin.paper.classList.remove('curlFront');
+  t.state?.paper.classList.remove('curlUnder');
+  if (t.showedStatus) tell('');
   if (view?.paperTone) setSurround(view.paperTone);
   view?.detail?.resume();
 }
 
-function newCurl(number, grip) {
-  const frame = frameOf(view.paper);
-  const direction = Math.sign(number - view.number);
-  const grabY = grip ? clamp((grip.startClientY - frame.top) / Math.max(1, frame.height)) : .94;
-  const t = { number, direction, frame, grabY, dragY: grabY, progress: 0, requested: 0, frontTone: view.paperTone,
-    manual: Boolean(grip), goal: grip ? null : 1, raf: 0 };
-  turn = t;
-  if (!window.PageCurl || frame.width < 8 || frame.height < 8 ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches) return t;
-  t.scale = turnScale(frame);
-  view.detail?.pause();
-  t.front = snapshot(view, frame, t.scale, false);
-  const overlay = window.PageCurl.createCanvas();
+function stopWebTurns() {
+  ++generation;
+  clearTimeout(preloadTimer);
+  clearTimeout(resizeTimer);
+  closeCurl();
+  releaseJob(preparedJob);
+  releaseJob(retainedJob);
+  preparedJob = retainedJob = null;
+  if (view) { dispose(view); view = null; }
+}
+
+function attachFold(t) {
+  if (!t.state || !t.effect) return;
+  const frontFrame = frameOf(t.origin.paper), backFrame = frameOf(t.state.paper);
+  const left = Math.min(frontFrame.left, backFrame.left), top = Math.min(frontFrame.top, backFrame.top);
+  t.frame = {left, top, width:Math.max(frontFrame.left+frontFrame.width,backFrame.left+backFrame.width)-left,
+    height:Math.max(frontFrame.top+frontFrame.height,backFrame.top+backFrame.height)-top};
+  if (t.frame.width < 8 || t.frame.height < 8) return;
+  t.scale = turnScale(t.frame);
+  t.origin.detail?.pause();
+  t.front = snapshot(t.origin, t.frame, t.scale, false);
+  t.under = snapshot(t.state, t.frame, t.scale, true);
+  t.frontRevision = t.origin.webRevision;
+  t.underRevision = t.state.webRevision;
+  const overlay = t.overlay = window.PageCurl.createCanvas();
   overlay.id = 'pageCurl';
-  overlay.setAttribute('aria-hidden', 'true');
-  overlay.dataset.direction = direction > 0 ? 'forward' : 'backward';
-  overlay.style.left = (frame.left + window.scrollX) + 'px';
-  overlay.style.top = (frame.top + window.scrollY) + 'px';
-  overlay.style.width = frame.width + 'px';
-  overlay.style.height = frame.height + 'px';
+  overlay.setAttribute('aria-hidden','true');
+  overlay.dataset.direction = t.direction > 0 ? 'forward' : 'backward';
+  Object.assign(overlay.style, {left:t.frame.left+'px', top:t.frame.top+'px',
+    width:t.frame.width+'px',height:t.frame.height+'px'});
   overlay.width = t.front.width;
   overlay.height = t.front.height;
-  t.overlay = overlay;
-  document.body.appendChild(overlay);
-  // The actual neighbor replaces this placeholder before more than the margin is revealed.
-  t.renderer = new window.PageCurl(overlay, t.front, t.front, direction, grabY, ReaderAppearance.reverse);
-  drawCurl(t, 0);
+  const grabY = t.grip ? clamp((t.grip.startClientY-t.frame.top) / t.frame.height) : .87;
+  const grabX = t.grip ? clamp((t.grip.startClientX-t.frame.left) / t.frame.width) : undefined;
+  t.renderer = new window.PageCurl(overlay, t.front, t.under, t.direction, grabY, ReaderAppearance.reverse, grabX);
+  drawCurl(t, t.progress);
+  document.body.append(overlay);
+  t.origin.paper.classList.add('curlFront');
+  t.state.paper.classList.add('curlUnder');
+}
+
+function refreshFoldTheme(t) {
+  if (!t.renderer) return;
+  // The compositor may already be between the last JS-tracked position
+  // and its destination. A palette change finishes the decision the reader made.
+  if (t.goal !== null) { endCurl(t, t.goal === 1); return; }
+  releaseFold(t, false);
+  attachFold(t);
+}
+
+function newCurl(number, grip) {
+  const frame = frameOf(view.paper);
+  const t = turn = {number, origin:view, direction:Math.sign(number-view.number), frame, grip,
+    clientX:grip?.startClientX, clientY:grip?.startClientY,
+    manual:!!grip, goal:grip ? null : 1, progress:0, requested:0, raf:0, dragFrame:0,
+    effect:!!window.PageCurl && fitForCurl() && !matchMedia('(prefers-reduced-motion: reduce)').matches};
+  // An uncached PDF page may need network bytes or password-unlocked fonts.
+  // Never unfold a duplicate of the visible page while waiting for the real one.
+  t.delay = setTimeout(() => {
+    if (turn === t && !t.state) { t.showedStatus = true; tell('Открываем страницу ' + number + '…'); }
+  }, 230);
   return t;
 }
 
-function clamp(n) { return Math.max(0, Math.min(1, n)); }
-
 function drawCurl(t, progress) {
   t.progress = clamp(progress);
-  if (t.state?.paperTone) {
-    const nextTone = t.state.paperTone;
-    setSurround(t.frontTone.map((n, i) => Math.round(n + (nextTone[i] - n) * t.progress)));
-  }
-  if (t.renderer) {
-    t.renderer.draw(t.progress, t.dragY);
-    t.overlay.dataset.progress = t.progress.toFixed(3);
-  }
+  if (!t.renderer) return;
+  const dragX = t.grip ? clamp((t.clientX-t.frame.left) / t.frame.width) : undefined;
+  const dragY = t.grip ? clamp((t.clientY-t.frame.top) / t.frame.height) : .87;
+  t.renderer.draw(t.progress, dragY, dragX);
+  t.overlay.dataset.progress = t.progress.toFixed(3);
 }
 
 function endCurl(t, commit) {
   if (turn !== t) return;
-  const state = t.state;
-  if (commit && state) present(state, true);
-  else desiredPage = view.number;
+  const ready = t.state;
   closeCurl();
+  if (commit && ready) present(ready, true);
+  else {
+    desiredPage = view.number;
+    preloadNeighbors(view);
+  }
 }
 
 function settle(t, goal) {
   if (turn !== t) return;
-  t.goal = goal;
   cancelAnimationFrame(t.raf);
-  if (goal === 1 && !t.state) return;
-  if (!t.renderer || Math.abs(goal - t.progress) < .007) { endCurl(t, goal === 1); return; }
-  const initial = t.progress, initialY = t.dragY;
-  const duration = t.manual ? Math.max(170, (goal ? 525 : 310) * Math.abs(goal - initial)) : 660;
-  const start = performance.now();
-  const tick = time => {
-    if (turn !== t) return;
-    const u = clamp((time - start) / duration);
-    const easing = t.manual ? 1 - (1 - u) ** 3 : u * u * (3 - 2 * u);
-    if (!t.manual) t.dragY = initialY - .15 * Math.sin(Math.PI * u);
-    drawCurl(t, initial + (goal - initial) * easing);
-    if (u < 1) t.raf = requestAnimationFrame(tick);
-    else endCurl(t, goal === 1);
+  cancelAnimationFrame(t.dragFrame);
+  t.dragFrame = 0;
+  if (t.goal === null) drawCurl(t,t.requested);
+  t.goal = goal;
+  if (!t.state && goal === 1) return;
+  if (!t.renderer || Math.abs(goal-t.progress)<.006) { endCurl(t, goal===1); return; }
+  const start = performance.now(), from=t.progress;
+  const duration = t.manual ? Math.max(95, Math.abs(goal-from)*(goal ? 310 : 235)) : 330;
+  const renderer = t.renderer, revision = (t.settleRevision || 0) + 1;
+  t.settleRevision = revision;
+  const stillSettling = () => turn === t && t.goal === goal && t.renderer === renderer && t.settleRevision === revision;
+  const step = now => {
+    if (!stillSettling()) return;
+    const u = clamp((now-start)/duration);
+    drawCurl(t, from+(goal-from)*(t.manual ? 1-(1-u)**3 : u*u*(3-2*u)));
+    if (u < 1) t.raf = requestAnimationFrame(step);
+    else endCurl(t,goal===1);
   };
-  t.raf = requestAnimationFrame(tick);
+  if (typeof renderer.settle === 'function') {
+    try {
+      Promise.resolve(renderer.settle(from,goal,duration)).then(() => {
+        if (stillSettling()) endCurl(t,goal===1);
+      }, () => { if (stillSettling()) t.raf = requestAnimationFrame(step); });
+      return;
+    } catch { /* Older WebViews can fall back to the same fold driven by rAF. */ }
+  }
+  t.raf = requestAnimationFrame(step);
 }
 
 async function showPage(resetScroll, grip) {
@@ -1041,32 +1169,31 @@ async function showPage(resetScroll, grip) {
   clearSelection();
   closeCurl();
   const area = pageArea();
-  widthAtRender = area.width;
-  heightAtRender = area.height;
-  const number = desiredPage;
+  widthAtRender=area.width;
+  heightAtRender=area.height;
+  const number=desiredPage;
   if (!view) tell('Открываем страницу ' + number + '…');
   try {
-    const t = resetScroll && view && number !== view.number ? newCurl(number, grip) : null;
+    const t = resetScroll && view && number!==view.number ? newCurl(number,grip) : null;
     const state = await getPrepared(number).promise;
-    if (!state || revision !== generation) return;
-    if (!t) { present(state, resetScroll); return; }
-    if (t !== turn) return;
-    t.state = state;
-    if (t.renderer) {
-      view.paper.classList.add('curlFront');
-      state.paper.classList.add('curlUnder');
-      t.under = snapshot(state, t.frame, t.scale, true);
-      t.renderer.setUnder(t.under);
-    }
-    if (t.goal === 1) settle(t, 1);
-    else if (t.goal === null) drawCurl(t, t.requested);
+    if (!state || revision!==generation) return;
+    updateInkAndTheme(state);
+    if (!t) { present(state,resetScroll); return; }
+    if (t!==turn) return;
+    t.state=state;
+    clearTimeout(t.delay);
+    if (t.showedStatus) tell('');
+    attachFold(t);
+    if (t.goal===1) settle(t,1);
+    else if (t.goal===null) drawCurl(t,t.requested);
   } catch (error) {
-    if (revision !== generation) return;
+    if (revision!==generation) return;
     closeCurl();
-    if (view) desiredPage = view.number;
-    showFailure('Не удалось показать страницу ' + number + '.', error);
+    if (view) desiredPage=view.number;
+    showFailure('Не удалось показать страницу ' + number + '.',error);
   }
 }
+
 
 function goToPage(value, grip) {
   let page = Number.parseInt(value, 10);
@@ -1198,7 +1325,8 @@ function interruptDrag() {
 }
 
 stage.addEventListener('touchstart', event => {
-  if (event.touches.length !== 1 || selectedOffsets() || !view || turn) {
+  if (turn && turn.goal !== null && turn.state && event.touches.length === 1) endCurl(turn, turn.goal === 1);
+  if (event.touches.length !== 1 || selectedOffsets() || !view || (turn && turn.goal !== 1) || !fitForCurl()) {
     if (event.touches.length > 1) interruptDrag();
     gesture = null;
     return;
@@ -1211,7 +1339,8 @@ stage.addEventListener('touchstart', event => {
   const tolerance = 4 / zoom;
   const atFit = stage.classList.contains('fitGestures');
   gesture = {
-    x: p.screenX, y: p.screenY, startClientY: p.clientY, time: performance.now(), atFit,
+    x: p.screenX, y: p.screenY, startClientX: p.clientX, startClientY: p.clientY, time: performance.now(), atFit,
+    basePage: turn?.goal === 1 ? turn.number : view.number,
     physicalWidth: Math.min(view.paper.getBoundingClientRect().width, viewport?.width || innerWidth) * zoom,
     canGoBack: atFit || left <= tolerance,
     canGoForward: atFit || left >= maxLeft - tolerance
@@ -1232,7 +1361,7 @@ stage.addEventListener('touchmove', event => {
     // On a slow swipe the first move can be below our slop. Later moves may
     // be non-cancelable even when CSS has reserved horizontal motion for us.
     if ((!event.cancelable && !g.atFit) || dir > 0 && !g.canGoForward || dir < 0 && !g.canGoBack ||
-        view.number + dir < 1 || view.number + dir > book.numPages) {
+        g.basePage + dir < 1 || g.basePage + dir > book.numPages) {
       gesture = null;
       return;
     }
@@ -1240,7 +1369,7 @@ stage.addEventListener('touchmove', event => {
     g.dir = dir;
     g.lastX = g.x;
     g.lastTime = g.time;
-    goToPage(view.number + dir, g);
+    goToPage(g.basePage + dir, g);
   }
   if (!turn?.manual) return;
   if (event.cancelable && !g.atFit) event.preventDefault();
@@ -1249,11 +1378,12 @@ stage.addEventListener('touchmove', event => {
   g.lastTime = now;
   const t = turn;
   t.requested = clamp(-g.dir * dx / Math.max(1, g.physicalWidth));
-  t.dragY = clamp((p.clientY - t.frame.top) / Math.max(1, t.frame.height));
+  t.clientX = p.clientX;
+  t.clientY = p.clientY;
   if (!t.dragFrame) {
     t.dragFrame = requestAnimationFrame(() => {
       t.dragFrame = 0;
-      if (turn === t && t.goal === null) drawCurl(t, t.state ? t.requested : Math.min(.032, t.requested));
+      if (turn === t && t.goal === null && t.renderer) drawCurl(t, t.requested);
     });
   }
 }, { passive: false });
@@ -1269,6 +1399,9 @@ stage.addEventListener('touchend', event => {
   const dx = p.screenX - g.x, dy = p.screenY - g.y, now = performance.now();
   if (g.locked && turn?.manual) {
     const distance = -g.dir * dx / Math.max(1, g.physicalWidth);
+    turn.clientX = p.clientX;
+    turn.clientY = p.clientY;
+    turn.requested = clamp(distance);
     const movingForward = now - g.lastTime < 130 && g.speed > .62;
     const returning = now - g.lastTime < 110 && g.speed < -.45;
     blockTapUntil = Date.now() + 600;
@@ -1363,6 +1496,7 @@ async function openBook() {
     return;
   }
   try {
+    if (window.polyaPdfPage.closed) return;
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('../pdfjs/pdf.worker.mjs', location.href).href;
     const assets = new URL('../pdfjs/', location.href).href;
     opening = pdfjs.getDocument({
@@ -1379,6 +1513,7 @@ async function openBook() {
       passwordField.focus();
     };
     book = await opening.promise;
+    if (window.polyaPdfPage.closed) return;
     desiredPage = Math.min(book.numPages, desiredPage);
     await showPage(true);
   } catch (error) {

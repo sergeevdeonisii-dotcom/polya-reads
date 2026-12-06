@@ -57,8 +57,9 @@ function paragraph(block) { return node(block.heading ? 'h2' : 'p', 'tr-part'); 
 
 // Native columns use the browser's real font fallback, ligatures and line breaking.
 // Only a small section of a chapter is laid out at a time, even in a single-chapter novel.
-function makeIndex(src, measure, width, height) {
+function makeIndex(src, measure, width, height, font) {
   const index = {pages:[], done:false, stopped:false, cursor:0};
+  const chunkSize = Math.round(clamp(8 * width * height / (font * font), 3200, 24000));
   measure.style.width = width + 'px';
   measure.style.height = height + 'px';
   measure.style.columnWidth = width + 'px';
@@ -66,7 +67,7 @@ function makeIndex(src, measure, width, height) {
     if (index.done || index.stopped) return;
     const start = index.cursor, startBlock = blockAt(src, start);
     const chapter = src.blocks[startBlock].chapter, limit = src.chapters[chapter].end;
-    let tail = Math.min(start + 10500, limit);
+    let tail = Math.min(start + chunkSize, limit);
     if (tail < limit) {
       const gap = src.text.indexOf(' ', tail);
       if (gap >= 0 && gap < Math.min(limit, tail + 100)) tail = gap;
@@ -149,6 +150,9 @@ export async function openText(host, book, ctx) {
   root.append(measure, actions, bubble); host.append(root);
   const events = new AbortController();
   let disposed = false, current, pageNumber = 0, index, motion, actionSerial = 0, bubbleSerial = 0;
+  let pendingPage = null, reflowing = false;
+  const cachedPages = new Map();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let currentAnchor = typeof saved === 'object' && Number.isFinite(saved.anchor) ? saved.anchor : null;
   let layoutKey = '', layoutSerial = 0, resizeJob = 0, idleJob = 0, bubbleTimer, actionTimer, pointer, preview;
   let activeRange = null, suppressClick = 0, lastWritten = '';
@@ -172,26 +176,38 @@ export async function openText(host, book, ctx) {
       lastWritten = key;
     }
   }
-  function scheduleBackground(working) {
-    if (disposed || working !== index || working.done) return;
+  function scheduleBackground() {
+    const working = index;
+    if (!working || disposed || reflowing || pointer || motion || idleJob || document.hidden) return;
+    const neighbors = [pageNumber + 1, pageNumber - 1].filter(n => n >= 0);
+    if (working.done && neighbors.every(n => !working.pages[n] || cachedPages.has(n))) return;
     const run = () => {
-      if (working !== index || disposed) return;
-      // Let gestures, animations and native selection have the main thread.
-      if (!motion && !pointer && !document.hidden) {
+      idleJob = 0;
+      if (working !== index || disposed || reflowing || motion || pointer || document.hidden) return;
+      for (const n of cachedPages.keys()) if (!neighbors.includes(n)) cachedPages.delete(n);
+      if (!working.done) {
         working.step();
         if (working.done) publish();
       }
-      if (!working.done) scheduleBackground(working);
+      for (const n of neighbors) {
+        if (working.pages[n] && !cachedPages.has(n)) cachedPages.set(n,makePage(working.pages[n]));
+      }
+      scheduleBackground();
     };
-    if (window.requestIdleCallback) idleJob = requestIdleCallback(run,{timeout:350});
+    if (window.requestIdleCallback) idleJob = requestIdleCallback(run,{timeout:500});
     else idleJob = setTimeout(run, 36);
   }
   function cancelBackground() {
     if (window.cancelIdleCallback) cancelIdleCallback(idleJob); else clearTimeout(idleJob);
+    idleJob = 0;
   }
   function renderInk(element, from, to) {
     const text = src.text.slice(from,to);
     const intersecting = marks.filter(m => m.start < to && m.end > from);
+    if (!known.size && !intersecting.length && !preview) {
+      element.textContent = text;
+      return;
+    }
     const cuts = new Set([0,text.length]);
     for (const m of intersecting) { cuts.add(Math.max(0,m.start-from)); cuts.add(Math.min(text.length,m.end-from)); }
     if (preview && preview.start < to && preview.end > from) {
@@ -205,10 +221,12 @@ export async function openText(host, book, ctx) {
       }
     }
     const edges = [...cuts].sort((a,b) => a-b);
+    let savedIndex = 0;
     for (let i=0; i<edges.length-1;i++) {
       const at = edges[i], value = text.slice(at,edges[i+1]);
       const mark = intersecting.find(m => m.start <= from + at && m.end > from + at);
-      const savedWord = savedTerms.some(([a,b]) => a <= at && at < b);
+      while (savedIndex < savedTerms.length && savedTerms[savedIndex][1] <= at) savedIndex++;
+      const savedWord = savedIndex < savedTerms.length && savedTerms[savedIndex][0] <= at;
       const selected = preview && preview.start <= from + at && preview.end > from + at;
       if (!mark && !savedWord && !selected) { element.append(document.createTextNode(value)); continue; }
       const span = node('span',[mark ? 'tr-mark' : '',savedWord ? 'tr-known' : '',selected ? 'tr-preview' : ''].filter(Boolean).join(' '),value);
@@ -227,6 +245,11 @@ export async function openText(host, book, ctx) {
       renderInk(p,from,to); body.append(p);
     }
     page.append(body);
+    return page;
+  }
+  function takePage(number) {
+    const page = cachedPages.get(number) || makePage(index.pages[number]);
+    cachedPages.delete(number);
     return page;
   }
   function repaint() {
@@ -308,6 +331,7 @@ export async function openText(host, book, ctx) {
       const translated = await ctx.studySelection({text,sentence:sentenceFor(range),book,page,position:{page,anchor:range.start},kind,quick});
       if (disposed) return;
       known = new Set((state.getWords() || []).map(x=>clean(x.word || '')));
+      cachedPages.clear(); scheduleBackground();
       if (request!==bubbleSerial) return;
       repaint();
       if (quick && rect) {
@@ -332,7 +356,8 @@ export async function openText(host, book, ctx) {
       if (last && m.color===last.color && last.end===m.start) last.end=m.end;
       else marks.push({...m});
     }
-    state.setMarks(book.id,0,marks); preview=null; clearSelection(); repaint();
+    cachedPages.clear();
+    state.setMarks(book.id,0,marks); preview=null; clearSelection(); repaint(); scheduleBackground();
   }
   function updateActions() {
     const r=readRange();
@@ -361,28 +386,52 @@ export async function openText(host, book, ctx) {
     e.clipboardData.setData('text/plain',src.text.slice(r.start,r.end)); e.preventDefault();
   });
   function cancelMotion() {
-    if (motion) { motion.abort(); motion=null; }
+    if (motion) {
+      motion.abort();
+      motion=null;
+    }
     for (const el of root.querySelectorAll(':scope > .tr-page')) if (el!==current) el.remove();
+  }
+  function endPointer() {
+    const p = pointer;
+    pointer = null;
+    if (p && root.hasPointerCapture?.(p.id)) root.releasePointerCapture(p.id);
+    return p;
+  }
+  function interrupt() {
+    endPointer();
+    cancelMotion();
+    if (preview) { preview=null; repaint(); }
   }
   async function show(number, animated=true, originY=.78) {
     const working=index;
-    if (!working || disposed) return;
+    if (!working || disposed || reflowing) return;
     number=Math.max(0, Math.trunc(Number(number)||0));
     const serial=++actionSerial;
-    await working.ensure(()=>working.pages.length>number);
-    if (disposed || working!==index || serial!==actionSerial || !working.pages.length) return;
+    pendingPage=number;
+    cancelBackground(); interrupt();
+    if (!working.done && working.pages.length<=number) {
+      await yieldTask();
+      await working.ensure(()=>serial!==actionSerial || working.pages.length>number);
+    }
+    if (disposed || working!==index || serial!==actionSerial) return;
+    pendingPage=null;
     const dest=Math.min(number,working.pages.length-1);
-    if (current && dest===pageNumber) return;
+    if (dest<0 || (current && dest===pageNumber)) { scheduleBackground(); return; }
     const previous=current, dir=dest>=pageNumber?1:-1;
-    cancelMotion(); hideBubble(); clearSelection(); preview=null; pointer=null;
-    current=makePage(working.pages[dest]); root.insertBefore(current,measure);
+    hideBubble(); clearSelection();
+    current=takePage(dest); root.insertBefore(current,measure);
     pageNumber=dest; currentAnchor=working.pages[dest].start;
     publish();
-    if (animated && previous && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (animated && previous && !reducedMotion.matches) {
       const turn=new AbortController(); motion=turn;
       try { await textTurns.animateTextTurn(previous,current,dir,{signal:turn.signal,originY}); }
-      finally { previous.remove(); if (motion===turn) motion=null; }
+      finally {
+        previous.remove();
+        if (motion===turn) { motion=null; scheduleBackground(); }
+      }
     } else previous?.remove();
+    scheduleBackground();
   }
   async function layout() {
     if (disposed) return;
@@ -390,11 +439,11 @@ export async function openText(host, book, ctx) {
     if(width<10 || height<20) return;
     const key=[width,height,font].join(':');
     if (key===layoutKey) return;
-    layoutKey=key; const rev=++layoutSerial; actionSerial++;
+    layoutKey=key; const rev=++layoutSerial; actionSerial++; pendingPage=null;
     const anchor=currentAnchor, initialPage=current ? pageNumber : Math.max(0, (typeof saved==='number' ? saved : saved.page || 1)-1);
-    cancelMotion(); cancelBackground(); clearSelection(); hideBubble(); preview=null; pointer=null;
+    interrupt(); cancelBackground(); clearSelection(); hideBubble(); cachedPages.clear(); reflowing=true;
     if (index) index.stopped=true;
-    const working=makeIndex(src,measure,width,height); index=working;
+    const working=makeIndex(src,measure,width,height,font); index=working;
     if (anchor!==null) await working.ensure(()=>working.pages.at(-1)?.end>anchor);
     else await working.ensure(()=>working.pages.length>initialPage);
     if(disposed || rev!==layoutSerial) return;
@@ -402,37 +451,76 @@ export async function openText(host, book, ctx) {
     currentAnchor=anchor!==null ? clamp(anchor,working.pages[pageNumber].start,working.pages[pageNumber].end-1) : working.pages[pageNumber].start;
     const next=makePage(working.pages[pageNumber]);
     if(current) current.replaceWith(next); else root.insertBefore(next,measure);
-    current=next; publish(); scheduleBackground(working);
+    current=next; reflowing=false; publish(); scheduleBackground();
   }
   function requestLayout() { cancelAnimationFrame(resizeJob); resizeJob=requestAnimationFrame(()=>layout()); }
   function finishDrag(p, commit) {
-    const drag=p?.drag;
-    if (!drag) return;
+    const drag=p.drag;
+    if (!drag.sheet) {
+      if (commit) show(drag.dest,false);
+      else scheduleBackground();
+      return;
+    }
     if (commit) {
       current=drag.next; pageNumber=drag.dest; currentAnchor=index.pages[pageNumber].start;
       publish();
     }
     drag.sheet.settle(commit).finally(()=>{
-      if (drag.next!==current) drag.next.remove();
-      if (drag.prev!==current) drag.prev.remove();
-      if (motion===drag.abort) motion=null;
+      if (motion!==drag.abort) return;
+      (commit ? drag.prev : drag.next).remove();
+      motion=null; scheduleBackground();
     });
   }
+  function hasSelection() {
+    const sel=getSelection();
+    return sel && !sel.isCollapsed && current?.contains(sel.anchorNode);
+  }
+  function cancelPointer() {
+    const p=endPointer();
+    if (p?.drag) finishDrag(p,false);
+    if (preview) { preview=null; repaint(); }
+    scheduleBackground();
+  }
   function pointerDown(e) {
-    if (!e.isPrimary || pointer) {
-      finishDrag(pointer,false); pointer=null;
-      if(preview) {preview=null;repaint();}
-      return;
-    }
-    if (!e.target.closest?.('.tr-page') || (e.pointerType==='mouse' && e.button!==0)) return;
+    if (!e.isPrimary) { if (pointer) cancelPointer(); return; }
+    if (pointer || !current || reflowing || !e.target.closest?.('.tr-page') || (e.pointerType==='mouse' && e.button!==0)) return;
+    cancelBackground(); actionSerial++; pendingPage=null;
     if (motion) cancelMotion();
     const paint=tool==='marker'||tool==='erase', area=root.getBoundingClientRect();
     const gutter=e.clientX-area.left<18 || area.right-e.clientX<18;
     const word=paint&&!gutter ? wordAt(e.clientX,e.clientY) : null;
-    const now=performance.now();
-    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastTime:now,speed:0,when:now,word,gutter,
-      skip:!paint && !!readRange(),mouse:e.pointerType==='mouse'};
+    suppressClick=0;
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastTime:performance.now(),speed:0,word,gutter,area,
+      originX:clamp((e.clientX-area.left)/area.width,0,1),originY:clamp((e.clientY-area.top)/area.height,0,1),
+      skip:!paint && hasSelection(),mouse:e.pointerType==='mouse'};
     if(word) { e.preventDefault(); root.setPointerCapture?.(e.pointerId); }
+  }
+  function startDrag(p,dir) {
+    const dest=pageNumber+dir;
+    if (dest<0 || (index.done && dest>=index.pages.length)) return false;
+    hideBubble(); clearSelection();
+    const drag={dir,dest,progress:0};
+    p.drag=drag;
+    root.setPointerCapture?.(p.id);
+    if (!index.pages[dest] || reducedMotion.matches) return true;
+    const abort=new AbortController(), next=takePage(dest);
+    root.insertBefore(next,measure);
+    const sheet=textTurns.beginTextTurn(current,next,dir,{signal:abort.signal,originX:p.originX,originY:p.originY});
+    if (sheet) {
+      Object.assign(drag,{sheet,next,prev:current,abort});
+      motion=abort;
+    } else next.remove();
+    return true;
+  }
+  function drawAtContact(p,sample) {
+    const drag=p.drag, {left,top,width,height}=p.area;
+    const x=clamp((sample.clientX-left)/width,0,1), y=clamp((sample.clientY-top)/height,0,1);
+    if (drag.contact?.x===x && drag.contact.y===y) return;
+    drag.contact={x,y};
+    drag.progress=clamp(drag.dir*(p.originX-x),0,1);
+    // This writes transforms only. A second animation-frame queue adds a frame
+    // of latency to pointermoves that the browser already aligned to display.
+    drag.sheet?.update(drag.progress,drag.contact);
   }
   function pointerMove(e) {
     const p=pointer;
@@ -444,49 +532,49 @@ export async function openText(host, book, ctx) {
       if (Math.hypot(e.clientX-p.x,e.clientY-p.y)<5 && !p.paint) return;
       p.paint=true; preview={start,end}; repaint(); return;
     }
-    const dx=e.clientX-p.x, dy=e.clientY-p.y, now=performance.now();
+    const sample=e.getCoalescedEvents?.().at(-1) ?? e;
+    const dx=sample.clientX-p.x, dy=sample.clientY-p.y, now=performance.now();
     if (!p.drag) {
-      if (p.skip || (p.mouse && !p.gutter) || readRange() || now-p.when>430) return;
+      if (p.skip || (p.mouse && !p.gutter)) return;
       if (Math.abs(dy)>12 && Math.abs(dy)>Math.abs(dx)) {p.skip=true;return;}
       if (Math.abs(dx)<9 || Math.abs(dx)<Math.abs(dy)*1.4) return;
-      const dir=dx<0?1:-1, dest=pageNumber+dir;
-      if (dest<0 || !index) return;
-      if (dest>=index.pages.length && !index.done) index.step();
-      if (!index.pages[dest] || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const area=root.getBoundingClientRect(), abort=new AbortController();
-      const next=makePage(index.pages[dest]);root.insertBefore(next,measure);
-      const sheet=textTurns.beginTextTurn?.(current,next,dir,{signal:abort.signal,originY:clamp((p.y-area.top)/area.height,0,1)});
-      if (!sheet) {next.remove();return;}
-      hideBubble();clearSelection();motion=abort;
-      p.drag={sheet,dir,dest,next,prev:current,abort,width:area.width};
-      root.setPointerCapture?.(e.pointerId);
+      if (hasSelection() || !startDrag(p,dx<0?1:-1)) return;
     }
     const d=p.drag;
-    p.speed=-d.dir*(e.clientX-p.lastX)/Math.max(1,now-p.lastTime);
-    p.lastTime=now; p.lastX=e.clientX;
-    d.sheet.update(clamp(-d.dir*dx/d.width,0,1));
+    if (e.cancelable) e.preventDefault();
+    const velocity=-d.dir*(sample.clientX-p.lastX)/Math.max(1,now-p.lastTime);
+    p.speed=p.speed*.3+velocity*.7;
+    p.lastTime=now; p.lastX=sample.clientX;
+    drawAtContact(p,sample);
   }
   function pointerUp(e) {
     if (!pointer || e.pointerId!==pointer.id) return;
-    const p=pointer; pointer=null;
+    const p=endPointer();
     if (p.word) { suppressClick=Date.now()+450; applyMark(preview || p.word,tool==='erase'); return; }
     if (p.drag) {
-      const d=p.drag, distance=-d.dir*(e.clientX-p.x)/d.width, recent=performance.now()-p.lastTime<140;
+      drawAtContact(p,e);
+      const distance=p.drag.progress, recent=performance.now()-p.lastTime<140;
       suppressClick=Date.now()+450;
-      finishDrag(p,!(recent&&p.speed<-.45) && (distance>=.31 || (distance>=.12&&recent&&p.speed>.5)));
+      const commit=distance>=.52 || (distance>=.31 && (!recent || p.speed>-.45)) || (distance>=.12 && recent && p.speed>.5);
+      finishDrag(p,commit);
       return;
     }
-    if (p.skip || readRange() || (p.mouse && !p.gutter)) return;
+    scheduleBackground();
+    if (p.skip || hasSelection() || (p.mouse && !p.gutter)) return;
     const dx=e.clientX-p.x, dy=e.clientY-p.y;
-    if (Math.abs(dx)<Math.min(58,root.clientWidth*.17) || Math.abs(dx)<Math.abs(dy)*1.5) return;
+    if (Math.abs(dx)<Math.min(58,p.area.width*.17) || Math.abs(dx)<Math.abs(dy)*1.5) return;
     suppressClick=Date.now()+450;
-    const rect=root.getBoundingClientRect();
-    show(pageNumber+(dx<0?1:-1),true,clamp((p.y-rect.top)/rect.height,0,1));
+    show(pageNumber+(dx<0?1:-1),true,p.originY);
   }
   on(root,'pointerdown',pointerDown);
   on(root,'pointermove',pointerMove);
   on(root,'pointerup',pointerUp);
-  on(root,'pointercancel',()=>{finishDrag(pointer,false);pointer=null;if(preview){preview=null;repaint();}});
+  on(root,'pointercancel',e=>{ if (pointer?.id===e.pointerId) cancelPointer(); });
+  on(root,'lostpointercapture',e=>{ if (pointer?.id===e.pointerId && !root.hasPointerCapture(e.pointerId)) cancelPointer(); });
+  on(document,'visibilitychange',()=>{
+    if (document.hidden) { interrupt(); cancelBackground(); }
+    else scheduleBackground();
+  });
   on(root,'click',e=>{
     if(tool!=='dictionary' || Date.now()<suppressClick || readRange() || !current?.contains(e.target)) return;
     const r=wordAt(e.clientX,e.clientY); if(r) study(r,true);
@@ -494,7 +582,7 @@ export async function openText(host, book, ctx) {
   const observer=typeof ResizeObserver==='function' ? new ResizeObserver(requestLayout) : null;
   observer?.observe(root); on(window,'resize',requestLayout);
   const controller = {
-    next:()=>show(pageNumber+1),prev:()=>show(pageNumber-1),goTo:n=>show(Number(n)-1),
+    next:()=>show((pendingPage??pageNumber)+1),prev:()=>show((pendingPage??pageNumber)-1),goTo:n=>show(Number(n)-1),
     async getContents() {
       let working=index;
       if (!working) { await layout(); working=index; }
@@ -511,6 +599,7 @@ export async function openText(host, book, ctx) {
     fit:()=>requestLayout(),
     setTool(mode,newColor,applyExisting=false) {
       const r=readRange() || activeRange;
+      interrupt(); scheduleBackground();
       if (colors[newColor]) color=newColor;
       tool=['read','marker','erase','dictionary'].includes(mode)?mode:'read'; suppressClick=0;
       root.dataset.tool=tool;
@@ -526,7 +615,7 @@ export async function openText(host, book, ctx) {
     destroy() {
       if(disposed) return;
       disposed=true; layoutSerial++; actionSerial++; if(index) index.stopped=true;
-      observer?.disconnect(); events.abort(); cancelMotion(); cancelBackground();
+      observer?.disconnect(); events.abort(); interrupt(); cancelBackground(); cachedPages.clear();
       cancelAnimationFrame(resizeJob); clearSelection(); hideBubble(); root.remove();
     },
   };
