@@ -1,4 +1,4 @@
-import {action} from './sheets.js?app=d470ed54face6e9c';
+import {action} from './sheets.js?app=35d632136e773e42';
 
 // Original PDF pages and reflowed text anchors use different coordinates.
 export function importReaderState(state, format) {
@@ -28,9 +28,10 @@ export async function prepareImport({file, previousBook, state, sheets, open, to
   meter.className = 'pdf-import-progress';
   meter.setAttribute('aria-label','Подготовка страниц');
   const abort = new AbortController();
+  const savingFile = new AbortController();
   const {signal} = abort;
   let identified, ocr, totalPages, saving = false;
-  sheet.closed.then(() => abort.abort());
+  sheet.closed.then(() => { abort.abort(); savingFile.abort(); });
   sheet.inner.append(status, meter);
 
   async function finish(result, format) {
@@ -39,7 +40,7 @@ export async function prepareImport({file, previousBook, state, sheets, open, to
     original.disabled = true;
     status.textContent = 'Сохраняем книгу…';
     try {
-      const book = await state.importPdf(file, identified, result);
+      const book = await state.importPdf(file, identified, result, savingFile.signal);
       if (!sheet.dialog.open) return false;
       sheet.dismiss();
       await open(book, format);
@@ -87,10 +88,10 @@ export async function prepareImport({file, previousBook, state, sheets, open, to
     if (previousBook) {
       file = await state.importFile(previousBook.id);
       identified = {id:previousBook.id, book:previousBook};
-    } else identified = await state.identifyImport(file);
+    } else identified = await state.identifyImport(file, signal);
     signal.throwIfAborted();
     if (identified.book?.hasText) { await finish(null, 'text'); return; }
-    const {convertPdfToText} = await import('./pdf-import-text.js?app=d470ed54face6e9c');
+    const {convertPdfToText} = await import('./pdf-import-text.js?app=35d632136e773e42');
     const result = await convertPdfToText(file, {
       signal, title:identified.book?.title || file.name?.replace(/\.pdf$/iu, ''), requestPassword,
       onProgress(done, total) {
@@ -100,16 +101,21 @@ export async function prepareImport({file, previousBook, state, sheets, open, to
       },
       async recognizePage(page, {pageNumber}) {
         status.textContent = 'Распознаём страницу ' + pageNumber + ' из ' + totalPages;
-        const {createPdfOcr} = await import('./pdf-import-ocr.js?app=d470ed54face6e9c');
+        const {createPdfOcr} = await import('./pdf-import-ocr.js?app=35d632136e773e42');
         signal.throwIfAborted();
         ocr ||= createPdfOcr({signal});
         return ocr.recognize(page);
       }
     });
     signal.throwIfAborted();
-    const opened = await finish(result, result.stories?.length ? 'text' : 'pdf');
-    if (opened && !result.stories?.length) toast(result.reason === 'ocr-unavailable'
-      ? 'Распознавание сейчас недоступно. Открыли исходный PDF.'
+    // Missing OCR assets are retryable. Saving the partial text would freeze
+    // its original-page links and later shift highlights when OCR succeeds.
+    const ocrUnavailable = result.ocrUnavailablePages > 0 || result.reason === 'ocr-unavailable';
+    const conversion = ocrUnavailable ? {pageCount:result.pageCount} : result;
+    const format = conversion.stories?.length ? 'text' : 'pdf';
+    const opened = await finish(conversion, format);
+    if (opened && format === 'pdf') toast(ocrUnavailable
+      ? 'Открыли исходный PDF. Чтобы повторить распознавание, выбери «Распознать текст» в настройках.'
       : 'Открыли исходную вёрстку, чтобы сохранить содержимое страниц.');
   } catch (error) {
     if (signal.aborted || !sheet.dialog.open) return;

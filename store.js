@@ -19,7 +19,7 @@ function sourceOf(entry) {
   const context = clean(entry.context ?? entry.sentence);
   if (!bookId && !context) return null;
   const source = {bookId, bookTitle: clean(entry.bookTitle), page: positiveInt(entry.page), context};
-  if (isObject(entry.position)) {
+  if (isObject(entry.position) && (!source.page || !entry.position.page || entry.position.page === source.page)) {
     const position = {};
     for (const field of ['page', 'anchor', 'chapter', 'offset']) {
       if (Number.isSafeInteger(entry.position[field]) && entry.position[field] >= 0) position[field] = entry.position[field];
@@ -37,7 +37,8 @@ function sourcesOf(...items) {
   for (const item of items) {
     if (!isObject(item)) continue;
     const source = sourceOf(item);
-    if (source) found.set(JSON.stringify([source.bookId, source.page, source.context, source.chapter, source.offset]), source);
+    if (source) found.set(JSON.stringify([source.bookId, source.page, source.context, source.position?.anchor,
+      source.position?.chapter ?? source.chapter, source.position?.offset ?? source.offset, source.start, source.end]), source);
   }
   return [...found.values()];
 }
@@ -62,13 +63,24 @@ function importsDb(namespace) {
     }
     return connection;
   }
-  return async (stores, mode, action) => {
+  return async (stores, mode, action, signal) => {
+    signal?.throwIfAborted();
     const db = await open();
+    signal?.throwIfAborted();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(stores, mode);
       let output;
-      tx.oncomplete = () => resolve(output);
+      const cancel = () => {
+        try { tx.abort(); } catch { /* The transaction has already committed. */ }
+      };
+      signal?.addEventListener('abort',cancel,{once:true});
+      tx.oncomplete = () => {
+        signal?.removeEventListener('abort',cancel);
+        resolve(output);
+      };
       tx.onerror = tx.onabort = event => {
+        signal?.removeEventListener('abort',cancel);
+        if (signal?.aborted) { reject(signal.reason); return; }
         const cause = event.target.error || tx.error;
         reject(new Error(cause?.name === 'QuotaExceededError' ? 'Для этого PDF недостаточно места.'
           : 'Не удалось прочитать или сохранить PDF.', {cause}));
@@ -78,10 +90,11 @@ function importsDb(namespace) {
   };
 }
 
-async function fileId(file) {
+async function fileId(file, signal) {
   // Hash fixed-size blocks individually so importing a large scan never allocates its whole size in JS.
   const chunks = [];
   for (let at = 0; at < file.size; at += 1024 * 1024) {
+    signal?.throwIfAborted();
     const bytes = await file.slice(at, at + 1024 * 1024).arrayBuffer();
     chunks.push(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
   }
@@ -99,16 +112,23 @@ function checkKey(v) {
 export function createStore(namespace) {
   const prefix = 'polya-mini:v1:' + checkKey(namespace) + ':';
   const pdf = importsDb(namespace);
-  const storage = globalThis.localStorage;
+  let storage;
+  try {
+    const candidate = globalThis.localStorage;
+    candidate.getItem(prefix);
+    storage = candidate;
+  } catch { /* The browser may allow reading the public shelf but block personal storage. */ }
   const key = (kind, ...names) => prefix + kind + ':' + names.map(checkKey).join(':');
 
   function read(k, fallback = null) {
+    if (!storage) return fallback;
     const value = storage.getItem(k);
     if (value === null) return fallback;
     try { return JSON.parse(value); }
     catch { throw new Error('Не удалось прочитать сохранённые данные «Полей».'); }
   }
   function write(k, value) {
+    if (!storage) throw new Error('В этом окне недоступно сохранение на устройстве.');
     const data = JSON.stringify(value);
     if (data === undefined) throw new Error('Не удалось сохранить пустое значение.');
     try { storage.setItem(k, data); }
@@ -116,6 +136,7 @@ export function createStore(namespace) {
     return value;
   }
   function keys(kind) {
+    if (!storage) return [];
     const start = kind ? prefix + kind + ':' : prefix;
     const result = [];
     for (let i = 0; i < storage.length; ++i) {
@@ -153,11 +174,16 @@ export function createStore(namespace) {
     let id = existing?.id || requested || (isWord ? 'w:' + lookup(term) : 'p:' + JSON.stringify([lookup(term), lookup(note)]));
     if (!existing && !requested && records.some(record => record.id === id)) id = crypto.randomUUID();
     const incoming = sourceOf(input);
-    const sources = sourcesOf(...(existing?.sources || []), existing, ...(Array.isArray(input.sources) ? input.sources : []), incoming);
+    const priorSources = existing?.sources?.length ? existing.sources : [existing];
+    const sources = sourcesOf(...priorSources, ...(Array.isArray(input.sources) ? input.sources : []), incoming);
     const source = incoming || sourceOf(existing || {}) || sources.at(-1) || {bookId:'', bookTitle:'', page:0, context:''};
     const now = Date.now();
     const value = {...existing, ...input, ...source, sources, id,
       createdAt: existing?.createdAt || positiveInt(input.createdAt) || now, updatedAt: now};
+    // A fixed PDF page has no text anchor. Do not inherit the previous book's coordinates.
+    for (const field of ['position','chapter','offset','start','end']) {
+      if (!(field in source)) delete value[field];
+    }
     if (isWord) {
       const lastDeck = records.reduce((n, item) => Math.max(n, positiveInt(item.deckNumber)), 1);
       value.word = term;
@@ -203,20 +229,21 @@ export function createStore(namespace) {
       const request = tx.objectStore('books').getAll();
       request.onsuccess = () => done(request.result.sort((a,b) => b.updatedAt - a.updatedAt));
     }),
-    async identifyImport(file) {
+    async identifyImport(file, signal) {
+      signal?.throwIfAborted();
       if (!(file instanceof Blob) || !/%PDF-\d\.\d/.test(await file.slice(0, 1024).text())) {
         throw new Error('Выберите файл PDF.');
       }
-      const id = await fileId(file);
+      const id = await fileId(file, signal);
       const book = await pdf(['books'], 'readonly', (tx, done) => {
         const request = tx.objectStore('books').get(id);
         request.onsuccess = () => done(request.result);
-      });
+      }, signal);
       return {id, book};
     },
-    async importPdf(file, identified, conversion) {
-      const {id, book} = identified || await state.identifyImport(file);
-      if (book && (!conversion || book.hasText)) return book;
+    async importPdf(file, identified, conversion, signal) {
+      signal?.throwIfAborted();
+      const {id, book} = identified || await state.identifyImport(file, signal);
       const filename = clean(file.name) || book?.filename || 'Моя книга.pdf';
       const meta = {id, title: filename.replace(/\.pdf$/i, '') || filename, filename, size: file.size,
         kind: 'pdf', imported: true, cover: null, updatedAt: Date.now()};
@@ -225,13 +252,13 @@ export function createStore(namespace) {
       let data;
       try { if (!book) data = await file.arrayBuffer(); }
       catch { throw new Error('Не удалось прочитать PDF. Проверь доступное место и попробуй снова.'); }
-      return pdf(['books','files'], 'readwrite', (tx, done) => {
+      const result = await pdf(['books','files'], 'readwrite', (tx, done) => {
         const books = tx.objectStore('books');
         const prior = books.get(id);
         prior.onsuccess = () => {
           if (prior.result?.hasText || (prior.result && !conversion)) return done(prior.result);
           // A concurrent deletion must not recreate only the converted half.
-          if (!prior.result && !data) { tx.abort(); return; }
+          if (!prior.result && !data) { done(null); return; }
           const files = tx.objectStore('files');
           const entry = {...(prior.result || meta)};
           if (!prior.result) files.add(data, id);
@@ -243,7 +270,9 @@ export function createStore(namespace) {
           books.put(entry);
           done(entry);
         };
-      });
+      }, signal);
+      if (!result) throw new Error('Этот PDF уже убрали с полки. Выберите файл ещё раз.');
+      return result;
     },
     async removeImport(id) {
       await pdf(['books','files'], 'readwrite', tx => {
@@ -268,6 +297,7 @@ export function createStore(namespace) {
       return URL.createObjectURL(await state.importFile(id));
     },
     exportBackup() {
+      if (!storage) throw new Error('Не удалось получить доступ к сохранённым записям.');
       const records = keys().sort().map(k => [k.slice(prefix.length), read(k)]);
       return JSON.stringify({format:'polya-reader', version, exportedAt:new Date().toISOString(), records});
     },

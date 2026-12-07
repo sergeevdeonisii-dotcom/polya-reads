@@ -1,5 +1,5 @@
-import { selections, shelfIcon } from './shelf-selections.js?app=d470ed54face6e9c';
-import { pageCountText, printEditionLink, wordCountText } from './print-edition.js?app=d470ed54face6e9c';
+import { selections, shelfIcon } from './shelf-selections.js?app=35d632136e773e42';
+import { pageCountText, printEditionLink, wordCountText } from './print-edition.js?app=35d632136e773e42';
 
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'C2 Pro', 'C3'];
 const screenStates = new WeakMap();

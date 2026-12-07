@@ -102,7 +102,7 @@ export function openFlashcards(host, ctx, {words, deckId, focusId, onExit, onCha
     const patch = session.grade;
     if (!patch) return;
     const progress = schedule();
-    if (!(progress[patch.id]?.reviewedAt > patch.value.reviewedAt)) {
+    if (entries.has(patch.id) && !(progress[patch.id]?.reviewedAt > patch.value.reviewedAt)) {
       state.setPref(PROGRESS, {...progress, [patch.id]: patch.value});
     }
     delete session.grade;
@@ -157,6 +157,20 @@ export function openFlashcards(host, ctx, {words, deckId, focusId, onExit, onCha
     if (!current || current.revision === session.revision) return true;
     restore(current); render(); return false;
   }
+  function syncWords(event) {
+    if (disposed || (event.key !== null && !event.key.includes(':word:'))) return;
+    const updated = state.getWords().filter(word => String(word.deckNumber || 1) === String(deckId));
+    if (updated.length === entries.size && updated.every(word => entries.get(String(word.id)) === word)) return;
+    const previous = session.current;
+    entries.clear(); ids.length = 0;
+    for (const word of updated) { const id = String(word.id); entries.set(id,word); ids.push(id); }
+    restore(getSession());
+    if (previous && !entries.has(previous)) persist();
+    if (editing && entries.has(previous)) return;
+    editing = false;
+    render();
+  }
+  window.addEventListener('storage', syncWords);
   function focusCard() { panel.querySelector('.fc-card')?.focus({preventScroll:true}); }
   function flip() {
     if (busy || disposed || !fresh()) return;
@@ -386,6 +400,6 @@ export function openFlashcards(host, ctx, {words, deckId, focusId, onExit, onCha
   render();
   return {
     back() { if (editing) {editing=false; render();} else onExit?.(); return true; },
-    destroy() { disposed=true; clearTimeout(animationTimer); observer?.disconnect(); scroll.remove(); }
+    destroy() { disposed=true; clearTimeout(animationTimer); observer?.disconnect(); window.removeEventListener('storage',syncWords); scroll.remove(); }
   };
 }

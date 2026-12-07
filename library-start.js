@@ -11,7 +11,7 @@ function controllerRelease(worker) {
     const channel = new MessageChannel();
     const finish = value => { clearTimeout(timer); channel.port1.close(); resolve(value); };
     const timer = setTimeout(() => finish(null), 650);
-    channel.port1.onmessage = event => finish(event.data?.release || null);
+    channel.port1.onmessage = ({data}) => finish(data?.release ? data : null);
     try { worker.postMessage({type:'release'}, [channel.port2]); }
     catch { finish(null); }
   });
@@ -22,6 +22,25 @@ function checkUpdate(force = false) {
   lastCheck = Date.now();
   checking = registration.update().catch(() => undefined).finally(() => { checking = null; });
   return checking;
+}
+
+// Boot may wait for a new worker. A shelf or reader already on screen never
+// goes through this gate again, even if another window installs an update.
+async function settleUpdate() {
+  let timer;
+  try {
+    await Promise.race([checkUpdate(true), new Promise(resolve => { timer = setTimeout(resolve, 3500); })]);
+  } finally { clearTimeout(timer); }
+  const next = registration?.installing || registration?.waiting || registration?.active;
+  if (!next || ['activated','redundant'].includes(next.state)) return;
+  await new Promise(resolve => {
+    const finish = () => { clearTimeout(timeout); next.removeEventListener('statechange', changed); resolve(); };
+    const changed = () => { if (['activated','redundant'].includes(next.state)) finish(); };
+    // Keep an installed offline edition usable on a stalled connection.
+    const timeout = setTimeout(finish, 20000);
+    next.addEventListener('statechange', changed);
+    changed();
+  });
 }
 
 function awaitUpdatedController() {
@@ -44,14 +63,19 @@ function awaitUpdatedController() {
 async function start() {
   if (service) {
     const previous = service.controller;
+    const before = await controllerRelease(previous);
     try {
-      registration = await service.register('./sw.js', {updateViaCache:'none'});
+      const scope = new URL('.',document.baseURI).href;
+      registration = await service.getRegistration(scope);
+      if (registration?.scope !== scope || registration.updateViaCache !== 'none') {
+        registration = await service.register('./sw.js', {updateViaCache:'none'});
+      }
     } catch (error) {
-      if (previous && !await controllerRelease(previous)) throw error;
+      if (previous && !before) throw error;
     }
     // Install first visits in the background. Readers with a compatible worker
     // can open their saved catalogue immediately, including offline.
-    if (previous && !await controllerRelease(previous)) {
+    if (previous && !before) {
       const active = awaitUpdatedController();
       checkUpdate(true);
       await active;
@@ -59,13 +83,21 @@ async function start() {
       location.reload();
       return;
     }
-    checkUpdate();
+    if (previous && registration && navigator.onLine) {
+      await settleUpdate();
+      const current = await controllerRelease(service.controller);
+      const shell = document.querySelector('meta[name="polya-shell"]')?.content;
+      if (current && (before.release !== current.release || (shell && current.shell && current.shell !== shell))) {
+        location.reload();
+        return;
+      }
+    } else if (!previous) checkUpdate();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
     window.addEventListener('online', () => checkUpdate(true));
     window.addEventListener('pageshow', event => { if (event.persisted) checkUpdate(); });
     window.addEventListener('polya-check-update', () => checkUpdate(true));
   }
-  await import('./main.js?app=d470ed54face6e9c');
+  await import('./main.js?app=35d632136e773e42');
 }
 
 start().catch(() => {

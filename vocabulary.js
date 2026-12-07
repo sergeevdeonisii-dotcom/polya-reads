@@ -1,4 +1,4 @@
-import { key, loadSection, matching, quantity, sections } from './lexicon.js?app=d470ed54face6e9c';
+import { key, loadSection, matching, quantity, sections } from './lexicon.js?app=35d632136e773e42';
 
 const stylesheet = new URL('./vocabulary.css', import.meta.url).href;
 if (!Array.from(document.styleSheets).some(sheet => sheet.href === stylesheet)) {
@@ -214,7 +214,7 @@ export function openVocabulary(host, ctx, section = 'words') {
     form.append(save);
     body.append(form);
     if (phrase && item) {
-      showSource(body, item);
+      for (const source of item.sources?.length ? item.sources : [item]) showSource(body, source);
       body.append(button('Удалить запись', 'voc-text-button voc-muted', () => confirmRemoval(item, true)));
     }
     form.addEventListener('submit', event => {
@@ -222,11 +222,14 @@ export function openVocabulary(host, ctx, section = 'words') {
       const english = term ? term.value.trim() : item.word;
       const russian = translation.value.trim();
       if (!english || (phrase && !russian)) { error.textContent = 'Заполните оба поля'; return; }
+      if (item && !(phrase ? phrases() : words()).some(entry => entry.id === item.id)) {
+        closeModal(); refresh(); notify('Эта запись уже удалена'); return;
+      }
       if (phrase && phrases().some(p => p.id !== item?.id && key(p.english) === key(english) && key(p.russian) === key(russian))) {
         error.textContent = 'Такая запись уже есть'; return;
       }
       try {
-        const saved = phrase ? state.savePhrase({...item, english, russian}) : state.saveWord({...item, word:english, translation:russian});
+        const saved = phrase ? state.savePhrase({id:item?.id, english, russian}) : state.saveWord({id:item?.id, word:english, translation:russian});
         closeModal();
         refresh();
         if (item && !phrase) detailWord(saved);
@@ -293,7 +296,7 @@ export function openVocabulary(host, ctx, section = 'words') {
     closeModal(false);
     const current = ++generation;
     try {
-      const {openFlashcards} = await import('./flashcards.js?app=d470ed54face6e9c');
+      const {openFlashcards} = await import('./flashcards.js?app=35d632136e773e42');
       if (dead || current !== generation) return;
       previousPage = from;
       page = 'review';

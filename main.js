@@ -1,11 +1,11 @@
-import {createStore} from './store.js?app=d470ed54face6e9c';
-import {openShelf} from './shelf.js?app=d470ed54face6e9c';
-import {openReader} from './reader-shell.js?app=d470ed54face6e9c';
-import {openVocabulary} from './vocabulary.js?app=d470ed54face6e9c';
-import {translateWord,translatePhrase} from './translate.js?app=d470ed54face6e9c';
-import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=d470ed54face6e9c';
-import {createReadingGoal} from './reading-goal.js?app=d470ed54face6e9c';
-import {prepareImport,importReaderState} from './pdf-import.js?app=d470ed54face6e9c';
+import {createStore} from './store.js?app=35d632136e773e42';
+import {openShelf} from './shelf.js?app=35d632136e773e42';
+import {openReader} from './reader-shell.js?app=35d632136e773e42';
+import {openVocabulary} from './vocabulary.js?app=35d632136e773e42';
+import {translateWord,translatePhrase} from './translate.js?app=35d632136e773e42';
+import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=35d632136e773e42';
+import {createReadingGoal} from './reading-goal.js?app=35d632136e773e42';
+import {prepareImport,importReaderState} from './pdf-import.js?app=35d632136e773e42';
 
 const app=document.querySelector('#app'), tg=window.Telegram?.WebApp;
 const telegram=Boolean(tg?.initData || tg?.platform && tg.platform!=='unknown');
@@ -39,10 +39,13 @@ function toast(message) {
   text.textContent=String(message);bar.replaceChildren(text);clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>bar.replaceChildren(),3400);
 }
-function setTheme(value) {
+function setTheme(value, persist=true) {
   theme=['day','evening','night'].includes(value)?value:'day';
   document.documentElement.dataset.theme=theme;
-  if(state.getPref('theme',null)!==theme) state.setPref('theme',theme);
+  if(persist && state.getPref('theme',null)!==theme) {
+    try { state.setPref('theme',theme); }
+    catch { toast('Тема применена. Сохранить её на устройстве не удалось.'); }
+  }
   syncChrome();
 }
 function syncChrome() {
@@ -64,9 +67,13 @@ function back() {
   return false;
 }
 function home() { screens.length=0;return render({name:'home'}); }
+function currentScreen() {
+  if(route.name!=='reader')return route;
+  return {...route, position:controller?.getPosition?.() ?? route.position};
+}
 function go(next) {
   if(route.name!==next.name || next.name==='reader' && route.book.id!==next.book.id)
-    screens.push(route.name==='reader'?{...route,position:null}:route);
+    screens.push(currentScreen());
   return render(next);
 }
 async function loadBooks() {
@@ -187,7 +194,7 @@ async function render(next) {
         readCtx.state=importReaderState(state,format);
         readCtx.switchImportFormat=target=>go({name:'reader',book:metadata,format:target});
         readCtx.openOriginalPage=page=>{
-          screens.push({...route,format:'text',position:null});
+          screens.push(currentScreen());
           return render({name:'reader',book:metadata,format:'pdf',position:{page}});
         };
         readCtx.convertImport=()=>convertImport(null,metadata);
@@ -196,10 +203,8 @@ async function render(next) {
       if(n===revision)instance=await openReader(host,book,readCtx);
     } else if(next.name==='dictionary') instance=await openVocabulary(host,ctx,next.section);
     else instance=await openShelf(host,ctx,next.collection);
-    const owned=instance||{};
-    const dispose=()=>owned.destroy?.();
-    if(n===revision)controller={back:()=>owned.back?.()===true,destroy:dispose};
-    else dispose();
+    if(n===revision)controller=instance;
+    else instance?.destroy?.();
   } catch(e) {
     if(n===revision)failView(host,e,home);
   }
@@ -219,7 +224,7 @@ async function start() {
       tg.onEvent('fullscreenChanged',syncFullscreen);syncFullscreen();
     }
   }
-  setTheme(state.getPref('theme',telegram&&tg.colorScheme==='dark'?'night':'day'));
+  setTheme(state.getPref('theme',telegram&&tg.colorScheme==='dark'?'night':'day'),false);
   await refreshCatalog();
   started = true;
   const url=new URL(location.href);

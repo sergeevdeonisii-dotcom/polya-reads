@@ -1,4 +1,4 @@
-import * as textTurns from './text-turn.js?app=d470ed54face6e9c';
+import * as textTurns from './text-turn.js?app=35d632136e773e42';
 
 const colors = {yellow:'#f7d45b', green:'#8ed4a4', blue:'#87c2f3', pink:'#f2a5bd', purple:'#b7a1e6'};
 const wordsPattern = /[\p{L}\p{M}\p{N}]+(?:['’\u2010\u2011-][\p{L}\p{M}\p{N}]+)*/gu;
@@ -157,7 +157,7 @@ export async function openText(host, book, ctx) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let currentAnchor = typeof saved === 'object' && Number.isFinite(saved.anchor) ? saved.anchor : null;
   let layoutKey = '', layoutSerial = 0, resizeJob = 0, idleJob = 0, bubbleTimer, actionTimer, pointer, preview;
-  let activeRange = null, suppressClick = 0, lastWritten = '';
+  let activeRange = null, suppressClick = 0, lastWritten = '', progressWarning = false;
   const on = (el, name, fn, options = {}) => el.addEventListener(name, fn, {...options,signal:events.signal});
 
   function getSize() {
@@ -174,8 +174,14 @@ export async function openText(host, book, ctx) {
     ctx.onPage?.(pageNumber + 1, total, detail);
     const key = [detail.anchor, pageNumber, total].join('/');
     if (key !== lastWritten) {
-      state.setProgress(book.id, {page:pageNumber + 1,total,anchor:detail.anchor,chapter:detail.chapter});
-      lastWritten = key;
+      try {
+        state.setProgress(book.id, {page:pageNumber + 1,total,anchor:detail.anchor,chapter:detail.chapter});
+        lastWritten = key;
+        progressWarning = false;
+      } catch {
+        if (!progressWarning) ctx.toast?.('Позиция чтения не сохранилась. Проверьте свободное место.');
+        progressWarning = true;
+      }
     }
   }
   function scheduleBackground() {
@@ -359,14 +365,16 @@ export async function openText(host, book, ctx) {
     }
     if (!erase) updated.push({start:range.start,end:range.end,color});
     updated.sort((a,b)=>a.start-b.start);
-    marks=[];
+    const merged=[];
     for (const m of updated) {
-      const last=marks.at(-1);
+      const last=merged.at(-1);
       if (last && m.color===last.color && last.end===m.start) last.end=m.end;
-      else marks.push({...m});
+      else merged.push({...m});
     }
+    try { state.setMarks(book.id,0,merged); marks=merged; }
+    catch { ctx.toast?.('Выделение не сохранилось. Проверьте свободное место.'); }
     cachedPages.clear();
-    state.setMarks(book.id,0,marks); preview=null; clearSelection(); repaint(); scheduleBackground();
+    preview=null; clearSelection(); repaint(); scheduleBackground();
   }
   function updateActions() {
     const r=readRange();

@@ -1,6 +1,6 @@
-import {openPdf} from './pdf-reader.js?app=d470ed54face6e9c';
-import {openText} from './text-reader.js?app=d470ed54face6e9c';
-import {printEditionLink, wordCountText} from './print-edition.js?app=d470ed54face6e9c';
+import {openPdf} from './pdf-reader.js?app=35d632136e773e42';
+import {openText} from './text-reader.js?app=35d632136e773e42';
+import {printEditionLink, wordCountText} from './print-edition.js?app=35d632136e773e42';
 
 const colors = [
   ['yellow', 'Жёлтый', '#f7d45b'], ['green', 'Зелёный', '#8ed4a4'],
@@ -66,7 +66,14 @@ export async function openReader(host, book, ctx) {
   let relayoutPending = false;
   const abort = new AbortController();
   const getPref = (key, fallback) => ctx.state.getPref(key, fallback);
-  const setPref = (key, value) => ctx.state.setPref(key, value);
+  let preferenceWarning = false;
+  function setPref(key, value) {
+    try { ctx.state.setPref(key, value); preferenceWarning = false; }
+    catch {
+      if (!preferenceWarning) ctx.toast?.('Настройки действуют до выхода из книги. Проверьте свободное место.');
+      preferenceWarning = true;
+    }
+  }
   let mode = getPref('readerTool','read');
   if (!['read','dictionary','marker','erase'].includes(mode)) mode = 'read';
   let color = getPref('readerColor','yellow');
@@ -76,6 +83,7 @@ export async function openReader(host, book, ctx) {
   let fontSize = Math.max(16, Math.min(34, Number(getPref('fontSize',23)) || 23));
   let theme = themes.some(([id])=>id===ctx.theme) ? ctx.theme : 'day';
   let hasPage = false;
+  let visiblePosition = null;
   let page = 1;
   let total = 0;
   let complete = true;
@@ -485,6 +493,9 @@ export async function openReader(host, book, ctx) {
         if (validPage(current)) {
           if(!hasPage)ctx.goal?.reading(true);
           hasPage=true; page=current;
+          visiblePosition={page:current};
+          if(Number.isInteger(detail.anchor))visiblePosition.anchor=detail.anchor;
+          if(Number.isInteger(detail.chapter))visiblePosition.chapter=detail.chapter;
         }
         total=validPage(count)?count:0; complete=detail?.ready!==false;
         status.hidden=hasPage;
@@ -530,6 +541,7 @@ export async function openReader(host, book, ctx) {
   start();
   return {
     back,
+    getPosition:()=>visiblePosition,
     destroy() {
       live=false;
       abort.abort();
