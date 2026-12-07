@@ -15,6 +15,7 @@
 }
 .tr-book[data-theme="evening"] { --tr-paper: #ead4ae; --tr-ink: #3d301e; --tr-line: #806027; }
 .tr-book[data-theme="night"] { --tr-paper: #1d251f; --tr-ink: #d3ddce; --tr-line: #a4d5b9; }
+.tr-original-page { border:0; padding:0; background:transparent; color:var(--tr-line); font:inherit; text-align:inherit; text-decoration:underline; text-underline-offset:.14em; }
 .tr-page { position: absolute; inset: 0; background: var(--tr-paper); color: var(--tr-ink); overflow: hidden; contain: layout paint; }
 .tr-body {
   position: absolute; top: var(--tr-top); bottom: var(--tr-bottom);

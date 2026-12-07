@@ -1,6 +1,6 @@
-import {openPdf} from './pdf-reader.js?app=10954943bde45403';
-import {openText} from './text-reader.js?app=10954943bde45403';
-import {printEditionLink, wordCountText} from './print-edition.js?app=10954943bde45403';
+import {openPdf} from './pdf-reader.js?app=d470ed54face6e9c';
+import {openText} from './text-reader.js?app=d470ed54face6e9c';
+import {printEditionLink, wordCountText} from './print-edition.js?app=d470ed54face6e9c';
 
 const colors = [
   ['yellow', 'Жёлтый', '#f7d45b'], ['green', 'Зелёный', '#8ed4a4'],
@@ -92,6 +92,9 @@ export async function openReader(host, book, ctx) {
   head.append(topHome,topTitle,topDict);
   const stage = el('div','rs-stage');
   const view = el('div','rs-view');
+  view.tabIndex = 0;
+  view.setAttribute('role','region');
+  view.setAttribute('aria-label','Страница книги');
   const status = el('div','rs-load','Открываем книгу…');
   status.setAttribute('role','status');
   stage.append(view,status);
@@ -130,6 +133,7 @@ export async function openReader(host, book, ctx) {
   footer.append(palette,bar);
   shell.append(head,stage,footer);
   host.replaceChildren(shell);
+  if (document.activeElement===document.body) view.focus({preventScroll:true});
   paintTools();
   syncPage();
   applyAppearance();
@@ -325,6 +329,16 @@ export async function openReader(host, book, ctx) {
       body.append(choices);
     }
     const links=el('div','rs-choices rs-links');
+    if (book.imported) {
+      if (book.hasText) {
+        const target = book.kind==='text' ? 'pdf' : 'text';
+        body.append(textButton(target==='pdf' ? 'Открыть исходный PDF' : 'Текст для телефона',()=>{
+          closeDialog(false); ctx.switchImportFormat(target);
+        },'rs-action'));
+      } else {
+        body.append(textButton('Распознать текст',()=>{closeDialog(false);ctx.convertImport();},'rs-action'));
+      }
+    }
     if (book.kind==='text') {
       body.append(textButton('Об издании',()=>{
         const info=sheet('Об издании');
@@ -442,16 +456,19 @@ export async function openReader(host, book, ctx) {
 
   async function start() {
     const cycle = ++loadCycle;
+    let openFailed = false;
     engine?.destroy?.();
     engine=undefined;
     status.hidden=false; status.textContent='Открываем книгу…';
     function showOpenError(error) {
       if (!live || cycle!==loadCycle || error?.name==='AbortError') return;
+      openFailed = true;
       const missing = !book.imported && (error?.status===404 || error?.status===410);
       let message;
       if (missing) message='Файл «'+book.title+'» по старой ссылке недоступен.';
       else if (!book.imported && navigator.onLine===false) message='Не удалось загрузить книгу без интернета.';
       else if (error?.status>=500) message='Сервер временно не может загрузить книгу.';
+      else if (book.imported && book.kind==='pdf' && error?.message) message=error.message;
       else message='Не удалось открыть книгу.';
       status.replaceChildren(el('p','',message));
       if (missing) {
@@ -480,7 +497,7 @@ export async function openReader(host, book, ctx) {
       const opened=await (book.kind==='text'?openText:openPdf)(view,book,childCtx);
       if (!live || cycle!==loadCycle) { opened?.destroy?.(); return; }
       engine=opened;
-      status.hidden=true;
+      status.hidden=!openFailed;
       engine?.setTool?.(mode,color,false);
       engine?.setTheme?.(theme);
     } catch (error) {

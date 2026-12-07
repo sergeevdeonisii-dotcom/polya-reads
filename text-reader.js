@@ -1,4 +1,4 @@
-import * as textTurns from './text-turn.js?app=10954943bde45403';
+import * as textTurns from './text-turn.js?app=d470ed54face6e9c';
 
 const colors = {yellow:'#f7d45b', green:'#8ed4a4', blue:'#87c2f3', pink:'#f2a5bd', purple:'#b7a1e6'};
 const wordsPattern = /[\p{L}\p{M}\p{N}]+(?:['’\u2010\u2011-][\p{L}\p{M}\p{N}]+)*/gu;
@@ -34,7 +34,8 @@ function sourceOf(stories) {
     const first = blocks.length;
     for (const [index, raw] of [story.title, ...story.paragraphs].entries()) {
       if (typeof raw !== 'string' || !raw.trim()) continue;
-      blocks.push({start:end, end:end + raw.length, text:raw, heading:index === 0, chapter:chapters.length});
+      blocks.push({start:end, end:end + raw.length, text:raw, heading:index === 0, chapter:chapters.length,
+        originalPage:index === 0 ? story.originalPage : null});
       end += raw.length + 2;
     }
     if (blocks.length > first) chapters.push({title:story.title, start:blocks[first].start, end:blocks.at(-1).end});
@@ -125,10 +126,11 @@ function makeIndex(src, measure, width, height, font) {
 }
 
 export async function openText(host, book, ctx) {
-  const [raw] = await Promise.all([fetch(book.url, {signal:ctx.signal}).then(response => {
+  const data = book.imported ? ctx.state.importText(book.id) : fetch(book.url, {signal:ctx.signal}).then(response => {
     if (!response.ok) throw Object.assign(new Error('Не удалось загрузить текст книги.'), {status:response.status});
     return response.json();
-  }), loadStyle()]);
+  });
+  const [raw] = await Promise.all([data, loadStyle()]);
   if (!Array.isArray(raw?.stories)) throw Error('В этой книге не найден текст');
   const src = sourceOf(raw.stories);
   if (!src.blocks.length) throw Error('В этой книге не найден текст');
@@ -242,7 +244,14 @@ export async function openText(host, book, ctx) {
       const b = src.blocks[i], from = Math.max(entry.start,b.start), to = Math.min(entry.end,b.end);
       if (to <= from) continue;
       const p = paragraph(b); p.dataset.at = from;
-      renderInk(p,from,to); body.append(p);
+      if (ctx.openOriginalPage && Number.isSafeInteger(b.originalPage) && b.originalPage > 0) {
+        const link=node('button','tr-original-page',src.text.slice(from,to));
+        link.type='button';
+        link.setAttribute('aria-label','Открыть страницу '+b.originalPage+' в исходном PDF');
+        link.onclick=e=>{e.stopPropagation();ctx.openOriginalPage(b.originalPage);};
+        p.append(link);
+      } else renderInk(p,from,to);
+      body.append(p);
     }
     page.append(body);
     return page;
@@ -366,7 +375,9 @@ export async function openText(host, book, ctx) {
   }
   function selectionButton(label, fn) {
     const b=node('button','',label); b.type='button'; b.lang='ru';
-    on(b,'pointerdown', e=>e.preventDefault());
+    // Keep the text selection through focus changes. Cancelling pointerdown
+    // also suppresses the button's touch-generated click on WebKit.
+    on(b,'mousedown', e=>e.preventDefault());
     on(b,'click',()=> { const range=readRange() || activeRange; if(range) fn(range); });
     actions.append(b);
   }
@@ -374,9 +385,15 @@ export async function openText(host, book, ctx) {
   selectionButton('Маркер',r=>applyMark(r));
   selectionButton('Копировать',async r=>{
     const text=src.text.slice(r.start,r.end);
+    // The WebView can allow a user-initiated copy event while blocking the
+    // asynchronous Clipboard API. Only copy natively while this range is live.
+    const selected=readRange();
+    let copied=false;
+    if (selected?.start===r.start && selected.end===r.end) {
+      try { copied=document.execCommand('copy'); } catch { /* Try the clipboard API below. */ }
+    }
     try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
-      else if (!document.execCommand('copy')) throw Error();
+      if (!copied) await navigator.clipboard.writeText(text);
       ctx.toast?.('Текст скопирован'); clearSelection();
     } catch { ctx.toast?.('Выбери «Скопировать» в меню выделения'); }
   });
@@ -482,6 +499,7 @@ export async function openText(host, book, ctx) {
     scheduleBackground();
   }
   function pointerDown(e) {
+    if (e.target.closest?.('.tr-original-page')) return;
     if (!e.isPrimary) { if (pointer) cancelPointer(); return; }
     if (pointer || !current || reflowing || !e.target.closest?.('.tr-page') || (e.pointerType==='mouse' && e.button!==0)) return;
     cancelBackground(); actionSerial++; pendingPage=null;

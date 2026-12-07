@@ -42,6 +42,9 @@ button:disabled { cursor:default; opacity:.55; }
 .sheet-button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
 .sheet-quote { font:italic 17px/1.45 var(--serif); overflow-wrap:anywhere; }
 .sheet-hint { font-size:13px; color:var(--muted); }
+.pdf-import-progress { width:100%; accent-color:var(--accent); margin:0 0 12px; }
+.app-sheet input[type="password"] { width:100%; border:1px solid var(--line); background:var(--bg); color:var(--ink); padding:11px 13px; border-radius:10px; font-size:16px; }
+.app-sheet [hidden] { display:none; }
 .sheet-source { display:block; margin:8px 0; }
 .app-sheet .mark-sentence { display:flex; align-items:center; gap:9px; }
 .selection-palette { display:flex; gap:6px; margin:6px 0 12px; }

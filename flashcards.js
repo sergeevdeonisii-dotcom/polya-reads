@@ -143,8 +143,14 @@ export function openFlashcards(host, ctx, {words, deckId, focusId, onExit, onCha
   if (focusId != null && entries.has(String(focusId))) {
     session.current = String(focusId); session.revealed = false; session.summary = false;
     persist();
-  } else if (!session.queue.length && (!session.current || session.summary)) start(false);
-  else persist();
+  } else if (!session.queue.length) start(false);
+  else {
+    if (!session.queue.includes(session.current)) {
+      session.current = session.queue[0];
+      session.revealed = false;
+    }
+    persist();
+  }
 
   function fresh() {
     const current = getSession();

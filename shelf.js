@@ -1,5 +1,5 @@
-import { selections, shelfIcon } from './shelf-selections.js?app=10954943bde45403';
-import { pageCountText, printEditionLink, wordCountText } from './print-edition.js?app=10954943bde45403';
+import { selections, shelfIcon } from './shelf-selections.js?app=d470ed54face6e9c';
+import { pageCountText, printEditionLink, wordCountText } from './print-edition.js?app=d470ed54face6e9c';
 
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'C2 Pro', 'C3'];
 const screenStates = new WeakMap();
@@ -80,6 +80,7 @@ export function openShelf(host, ctx, initialCollection) {
   const scroller = node('div', 'shelf-scroll');
   const view = screenStates.get(state) || {tab: initialCollection ? 'collection' : 'home', scope: 'all', query: '', collection: initialCollection || '', mine: 'all',
     sort: 'shelf', scroll: 0, rails: {}, from: null};
+  if (initialCollection==='minepdf' && !screenStates.has(state)) Object.assign(view,{tab:'mine',mine:'pdf',collection:''});
   screenStates.set(state, view);
   if (!privateCovers.has(state)) privateCovers.set(state, new Map());
   const cache = privateCovers.get(state);

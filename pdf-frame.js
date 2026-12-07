@@ -107,7 +107,9 @@
   }, true);
   addEventListener('resize', schedule);
   document.addEventListener('keydown', event => {
-    if (event.target.closest?.('input,button') || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.defaultPrevented || event.target.closest?.('input,button,textarea,select') ||
+        event.target.isContentEditable || event.metaKey || event.ctrlKey || event.altKey ||
+        event.shiftKey || !window.getSelection()?.isCollapsed) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
       window.reader?.[event.key === 'ArrowRight' ? 'nextPage' : 'previousPage']();

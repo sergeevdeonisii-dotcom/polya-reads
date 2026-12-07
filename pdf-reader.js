@@ -140,7 +140,7 @@ export async function openPdf(host, book, ctx) {
     },
     onError(_, message, status) {
       if (closed) return;
-      if (!started && !book.imported && ctx.onOpenError) {
+      if (!started && ctx.onOpenError) {
         ctx.onOpenError(Object.assign(new Error(message), {status}));
       } else {
         ctx.toast(message);

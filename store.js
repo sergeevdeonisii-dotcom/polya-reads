@@ -203,32 +203,45 @@ export function createStore(namespace) {
       const request = tx.objectStore('books').getAll();
       request.onsuccess = () => done(request.result.sort((a,b) => b.updatedAt - a.updatedAt));
     }),
-    async importPdf(file) {
+    async identifyImport(file) {
       if (!(file instanceof Blob) || !/%PDF-\d\.\d/.test(await file.slice(0, 1024).text())) {
         throw new Error('Выберите файл PDF.');
       }
       const id = await fileId(file);
-      const filename = clean(file.name) || 'Моя книга.pdf';
-      const meta = {id, title: filename.replace(/\.pdf$/i, '') || filename, filename, size: file.size,
-        kind: 'pdf', imported: true, cover: null, updatedAt: Date.now()};
-      const alreadyStored = await pdf(['books'], 'readonly', (tx, done) => {
+      const book = await pdf(['books'], 'readonly', (tx, done) => {
         const request = tx.objectStore('books').get(id);
         request.onsuccess = () => done(request.result);
       });
-      if (alreadyStored) return alreadyStored;
+      return {id, book};
+    },
+    async importPdf(file, identified, conversion) {
+      const {id, book} = identified || await state.identifyImport(file);
+      if (book && (!conversion || book.hasText)) return book;
+      const filename = clean(file.name) || book?.filename || 'Моя книга.pdf';
+      const meta = {id, title: filename.replace(/\.pdf$/i, '') || filename, filename, size: file.size,
+        kind: 'pdf', imported: true, cover: null, updatedAt: Date.now()};
       // The WebKit IndexedDB backend can stall the entire transaction when handed a native File/Blob.
       // A transferable byte buffer works in both WebKit and Chromium and preserves atomic insertion.
       let data;
-      try { data = await file.arrayBuffer(); }
+      try { if (!book) data = await file.arrayBuffer(); }
       catch { throw new Error('Не удалось прочитать PDF. Проверь доступное место и попробуй снова.'); }
       return pdf(['books','files'], 'readwrite', (tx, done) => {
         const books = tx.objectStore('books');
         const prior = books.get(id);
         prior.onsuccess = () => {
-          if (prior.result) return done(prior.result);
-          books.add(meta);
-          tx.objectStore('files').add(data, id);
-          done(meta);
+          if (prior.result?.hasText || (prior.result && !conversion)) return done(prior.result);
+          // A concurrent deletion must not recreate only the converted half.
+          if (!prior.result && !data) { tx.abort(); return; }
+          const files = tx.objectStore('files');
+          const entry = {...(prior.result || meta)};
+          if (!prior.result) files.add(data, id);
+          if (conversion?.pageCount) entry.filePages = conversion.pageCount;
+          if (conversion?.stories?.length) {
+            files.put({stories:conversion.stories}, 'text:' + id);
+            entry.hasText = true;
+          }
+          books.put(entry);
+          done(entry);
         };
       });
     },
@@ -236,15 +249,23 @@ export function createStore(namespace) {
       await pdf(['books','files'], 'readwrite', tx => {
         tx.objectStore('books').delete(id);
         tx.objectStore('files').delete(id);
+        tx.objectStore('files').delete('text:' + id);
       });
     },
-    async importUrl(id) {
+    importText: id => pdf(['files'], 'readonly', (tx, done) => {
+      const req = tx.objectStore('files').get('text:' + id);
+      req.onsuccess = () => done(req.result);
+    }),
+    async importFile(id) {
       const blob = await pdf(['files'], 'readonly', (tx, done) => {
         const req = tx.objectStore('files').get(id);
         req.onsuccess = () => done(req.result);
       });
       if (!blob) throw new Error('Файл отсутствует на этом устройстве. Добавьте PDF ещё раз.');
-      return URL.createObjectURL(blob instanceof Blob ? blob : new Blob([blob], {type:'application/pdf'}));
+      return blob instanceof Blob ? blob : new Blob([blob], {type:'application/pdf'});
+    },
+    async importUrl(id) {
+      return URL.createObjectURL(await state.importFile(id));
     },
     exportBackup() {
       const records = keys().sort().map(k => [k.slice(prefix.length), read(k)]);

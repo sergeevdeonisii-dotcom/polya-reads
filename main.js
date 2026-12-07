@@ -1,10 +1,11 @@
-import {createStore} from './store.js?app=10954943bde45403';
-import {openShelf} from './shelf.js?app=10954943bde45403';
-import {openReader} from './reader-shell.js?app=10954943bde45403';
-import {openVocabulary} from './vocabulary.js?app=10954943bde45403';
-import {translateWord,translatePhrase} from './translate.js?app=10954943bde45403';
-import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=10954943bde45403';
-import {createReadingGoal} from './reading-goal.js?app=10954943bde45403';
+import {createStore} from './store.js?app=d470ed54face6e9c';
+import {openShelf} from './shelf.js?app=d470ed54face6e9c';
+import {openReader} from './reader-shell.js?app=d470ed54face6e9c';
+import {openVocabulary} from './vocabulary.js?app=d470ed54face6e9c';
+import {translateWord,translatePhrase} from './translate.js?app=d470ed54face6e9c';
+import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=d470ed54face6e9c';
+import {createReadingGoal} from './reading-goal.js?app=d470ed54face6e9c';
+import {prepareImport,importReaderState} from './pdf-import.js?app=d470ed54face6e9c';
 
 const app=document.querySelector('#app'), tg=window.Telegram?.WebApp;
 const telegram=Boolean(tg?.initData || tg?.platform && tg.platform!=='unknown');
@@ -103,20 +104,22 @@ async function refreshShelf(previousId) {
 async function syncCatalog() {
   if (!started) return;
   try {
-    if (await refreshCatalog() && route.name === 'home') await render(route);
+    if (!await refreshCatalog() || route.name !== 'home') return;
+    const shelfRevision = revision;
+    while (sheets.active && revision === shelfRevision) await sheets.active.closed;
+    if (revision === shelfRevision) await render(route);
   } catch { /* Continue using the current catalogue if temporarily offline. */ }
 }
 const pick=document.createElement('input');pick.type='file';pick.accept='application/pdf,.pdf';pick.hidden=true;
 document.body.append(pick);
 function importPdf(){pick.value='';pick.click();}
-pick.onchange=async()=>{
-  const file=pick.files?.[0];if(!file)return;
-  try {
-    const book=await state.importPdf(file);await loadBooks();
-    if(route.name==='home')await render({name:'home'});
-    await ctx.openBook(books.find(b=>b.id===book.id)||book);
-  } catch(e){toast(e.message||'Не удалось открыть PDF.');}
-};
+function convertImport(file, previousBook) {
+  return prepareImport({file, previousBook, state, sheets, toast, async open(book, format) {
+    await loadBooks();
+    await go({name:'reader', book, format});
+  }});
+}
+pick.onchange=()=>{const file=pick.files?.[0];if(file)void convertImport(file);};
 async function removeImport(book) {
   const sheet=sheets.show('Убрать PDF с полки?'), p=document.createElement('p');
   p.textContent=book.title;sheet.inner.append(p);
@@ -167,22 +170,37 @@ async function render(next) {
   if(supports('7.7')){
     if(next.name!=='home')tg.disableVerticalSwipes();else tg.enableVerticalSwipes();
   }
-  let blobUrl=null;
   try {
     let instance;
     if(next.name==='reader') {
       let book=next.book;
-      if(book.imported){blobUrl=await state.importUrl(book.id);if(!blobUrl)throw Error('Добавь этот PDF снова, чтобы продолжить чтение.');book={...book,url:blobUrl};}
-      const readCtx=Object.create(ctx);readCtx.initialPosition=next.position || state.getProgress(book.id);
+      const readCtx=Object.create(ctx);
+      if(book.imported){
+        const saved=state.getProgress(book.id);
+        let format='pdf';
+        if (book.hasText) {
+          format=next.format || saved?.format || 'text';
+          if (next.position) format=Number.isInteger(next.position.anchor) ? 'text' : 'pdf';
+        }
+        const metadata=book;
+        book={...book,kind:format};
+        readCtx.state=importReaderState(state,format);
+        readCtx.switchImportFormat=target=>go({name:'reader',book:metadata,format:target});
+        readCtx.openOriginalPage=page=>{
+          screens.push({...route,format:'text',position:null});
+          return render({name:'reader',book:metadata,format:'pdf',position:{page}});
+        };
+        readCtx.convertImport=()=>convertImport(null,metadata);
+      }
+      readCtx.initialPosition=next.position || readCtx.state.getProgress(book.id);
       if(n===revision)instance=await openReader(host,book,readCtx);
     } else if(next.name==='dictionary') instance=await openVocabulary(host,ctx,next.section);
     else instance=await openShelf(host,ctx,next.collection);
     const owned=instance||{};
-    const dispose=()=>{try{owned.destroy?.();}finally{if(blobUrl)URL.revokeObjectURL(blobUrl);}};
+    const dispose=()=>owned.destroy?.();
     if(n===revision)controller={back:()=>owned.back?.()===true,destroy:dispose};
     else dispose();
   } catch(e) {
-    if(blobUrl)URL.revokeObjectURL(blobUrl);
     if(n===revision)failView(host,e,home);
   }
 }
@@ -204,13 +222,24 @@ async function start() {
   setTheme(state.getPref('theme',telegram&&tg.colorScheme==='dark'?'night':'day'));
   await refreshCatalog();
   started = true;
+  const url=new URL(location.href);
+  const params=url.searchParams;
+  const importRequested=params.get('import')==='pdf';
+  if(importRequested) {
+    params.delete('import');
+    history.replaceState(history.state,'',url);
+  }
   // Keep the host back button, browser back and the on-screen controls consistent.
   if(!history.state?.polyaShell) history.pushState({polyaShell:true},'','');
   historyArmed=true;
-  const params=new URL(location.href).searchParams;
   const id=params.get('book') || tg?.initDataUnsafe?.start_param;
   const initial=id&&books.find(b=>b.id===id);
   if(initial){screens.push({name:'home'});await render({name:'reader',book:initial});}
+  else if(importRequested){
+    await render({name:'home',collection:'minepdf'});
+    const sheet=sheets.show('Добавить PDF');
+    action(sheet.inner,'Выбрать PDF',()=>{sheet.dismiss();importPdf();},true);
+  }
   else if(id==='orbit' || params.get('collection')==='orbit')await render({name:'home',collection:'orbit'});
   else {
     await home();
@@ -230,7 +259,12 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', event => {
     if (event.data?.type === 'polya-client-version') event.ports[0]?.postMessage({version:2});
   });
-  navigator.serviceWorker.addEventListener('controllerchange', syncCatalog);
+  navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    // A resume or startup request may still be reading the previous worker's catalogue.
+    // Wait for that request to settle before asking the new worker for its edition.
+    try { await fetchingCatalog; } catch { /* Retry with the newly activated worker. */ }
+    await syncCatalog();
+  });
   navigator.serviceWorker.ready.then(reg => {
   const urls=performance.getEntriesByType('resource').map(e=>e.name).filter(s=>new URL(s).origin===location.origin).slice(-200);
   reg.active?.postMessage({type:'remember-opened',urls});
