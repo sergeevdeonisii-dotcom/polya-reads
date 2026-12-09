@@ -1,6 +1,6 @@
-import {openPdf} from './pdf-reader.js?app=35d632136e773e42';
-import {openText} from './text-reader.js?app=35d632136e773e42';
-import {printEditionLink, wordCountText} from './print-edition.js?app=35d632136e773e42';
+import {openPdf} from './pdf-reader.js?app=02d6d3f7766ae2a8';
+import {openText} from './text-reader.js?app=02d6d3f7766ae2a8';
+import {printEditionLink, wordCountText} from './print-edition.js?app=02d6d3f7766ae2a8';
 
 const colors = [
   ['yellow', 'Жёлтый', '#f7d45b'], ['green', 'Зелёный', '#8ed4a4'],
@@ -120,9 +120,15 @@ export async function openReader(host, book, ctx) {
     paintTools();
   });
   const dictionary = tool(bar,'dictionary','В словарь','Режим «В словарь»',()=>choose('dictionary',color,false));
+  const prevDesktop = button('rs-desktop-step','Предыдущая страница',()=>engine?.prev());
+  prevDesktop.append(icon('left'));
+  bar.append(prevDesktop);
   const pages = tool(bar,'pages','Страницы','Страницы',openPages);
   const counter = el('span','rs-counter');
   pages.insertBefore(counter,pages.firstChild);
+  const nextDesktop = button('rs-desktop-step','Следующая страница',()=>engine?.next());
+  nextDesktop.append(icon('right'));
+  bar.append(nextDesktop);
   tool(bar,'settings','Настройки','Настройки чтения',openSettings);
   const swatches = [];
   for (const [id,label,fill] of colors) {
@@ -177,6 +183,8 @@ export async function openReader(host, book, ctx) {
   }
 
   function syncPage() {
+    prevDesktop.disabled = !hasPage || page<=1;
+    nextDesktop.disabled = !hasPage || (complete && total>0 && page>=total);
     counter.hidden = !hasPage;
     pages.querySelector('svg').style.display = hasPage ? 'none' : '';
     counter.textContent = hasPage ? page + (complete && total ? '/'+total : '') : '';
@@ -530,8 +538,8 @@ export async function openReader(host, book, ctx) {
       ['INPUT','TEXTAREA','SELECT','BUTTON'].includes(event.target.tagName) ||
       event.target.isContentEditable || !shell.contains(document.activeElement) ||
       String(window.getSelection() || '').trim()) return;
-    if (event.key==='ArrowRight') {event.preventDefault();engine?.next();}
-    else if (event.key==='ArrowLeft') {event.preventDefault();engine?.prev();}
+    if (event.key==='ArrowRight'||event.key==='PageDown') {event.preventDefault();engine?.next();}
+    else if (event.key==='ArrowLeft'||event.key==='PageUp') {event.preventDefault();engine?.prev();}
   }
   shell.addEventListener('keydown',keydown);
   const tg=window.Telegram?.WebApp;

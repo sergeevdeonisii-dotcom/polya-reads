@@ -1,4 +1,4 @@
-import * as textTurns from './text-turn.js?app=35d632136e773e42';
+import * as textTurns from './text-turn.js?app=02d6d3f7766ae2a8';
 
 const colors = {yellow:'#f7d45b', green:'#8ed4a4', blue:'#87c2f3', pink:'#f2a5bd', purple:'#b7a1e6'};
 const wordsPattern = /[\p{L}\p{M}\p{N}]+(?:['’\u2010\u2011-][\p{L}\p{M}\p{N}]+)*/gu;
@@ -155,6 +155,7 @@ export async function openText(host, book, ctx) {
   let pendingPage = null, reflowing = false;
   const cachedPages = new Map();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const desktop = matchMedia('(hover: hover) and (pointer: fine)');
   let currentAnchor = typeof saved === 'object' && Number.isFinite(saved.anchor) ? saved.anchor : null;
   let layoutKey = '', layoutSerial = 0, resizeJob = 0, idleJob = 0, bubbleTimer, actionTimer, pointer, preview;
   let activeRange = null, suppressClick = 0, lastWritten = '', progressWarning = false;
@@ -377,6 +378,7 @@ export async function openText(host, book, ctx) {
     preview=null; clearSelection(); repaint(); scheduleBackground();
   }
   function updateActions() {
+    if (pointer?.mouse) return;
     const r=readRange();
     if (!r || motion) { if (!pointer) { actions.hidden=true; activeRange=null; } return; }
     activeRange=r; hideBubble(); place(actions,r.rect);
@@ -428,7 +430,7 @@ export async function openText(host, book, ctx) {
     cancelMotion();
     if (preview) { preview=null; repaint(); }
   }
-  async function show(number, animated=true, originY=.78) {
+  async function show(number, animated=true, originY) {
     const working=index;
     if (!working || disposed || reflowing) return;
     number=Math.max(0, Math.trunc(Number(number)||0));
@@ -448,7 +450,7 @@ export async function openText(host, book, ctx) {
     current=takePage(dest); root.insertBefore(current,measure);
     pageNumber=dest; currentAnchor=working.pages[dest].start;
     publish();
-    if (animated && previous && !reducedMotion.matches) {
+    if (animated && previous && !reducedMotion.matches && (!desktop.matches || originY!==undefined)) {
       const turn=new AbortController(); motion=turn;
       try { await textTurns.animateTextTurn(previous,current,dir,{signal:turn.signal,originY}); }
       finally {
@@ -516,6 +518,7 @@ export async function openText(host, book, ctx) {
     const gutter=e.clientX-area.left<18 || area.right-e.clientX<18;
     const word=paint&&!gutter ? wordAt(e.clientX,e.clientY) : null;
     suppressClick=0;
+    if (e.pointerType==='mouse' && !paint && !gutter) actions.hidden=true;
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastTime:performance.now(),speed:0,word,gutter,area,
       originX:clamp((e.clientX-area.left)/area.width,0,1),originY:clamp((e.clientY-area.top)/area.height,0,1),
       skip:!paint && hasSelection(),mouse:e.pointerType==='mouse'};
@@ -585,6 +588,20 @@ export async function openText(host, book, ctx) {
       finishDrag(p,commit);
       return;
     }
+    if (p.mouse) {
+      clearTimeout(actionTimer);
+      actionTimer=setTimeout(updateActions,90);
+    }
+    if (p.mouse && tool==='dictionary' && (Math.abs(e.clientX-p.x)>3 || Math.abs(e.clientY-p.y)>3)) {
+      const serial=actionSerial;
+      requestAnimationFrame(()=>{
+        if (disposed || serial!==actionSerial || tool!=='dictionary' || pointer) return;
+        const range=readRange();
+        if (!range) return;
+        const words=src.text.slice(range.start,range.end).matchAll(wordsPattern);
+        if (!words.next().done && !words.next().done) void study(range);
+      });
+    }
     scheduleBackground();
     if (p.skip || hasSelection() || (p.mouse && !p.gutter)) return;
     const dx=e.clientX-p.x, dy=e.clientY-p.y;
@@ -594,7 +611,7 @@ export async function openText(host, book, ctx) {
   }
   on(root,'pointerdown',pointerDown);
   on(root,'pointermove',pointerMove);
-  on(root,'pointerup',pointerUp);
+  on(document,'pointerup',pointerUp);
   on(root,'pointercancel',e=>{ if (pointer?.id===e.pointerId) cancelPointer(); });
   on(root,'lostpointercapture',e=>{ if (pointer?.id===e.pointerId && !root.hasPointerCapture(e.pointerId)) cancelPointer(); });
   on(document,'visibilitychange',()=>{
@@ -605,6 +622,21 @@ export async function openText(host, book, ctx) {
     if(tool!=='dictionary' || Date.now()<suppressClick || readRange() || !current?.contains(e.target)) return;
     const r=wordAt(e.clientX,e.clientY); if(r) study(r,true);
   });
+  let wheelAt=0, wheelDelta=0, wheelTurn=0;
+  on(root,'wheel',e=>{
+    if (!desktop.matches || e.ctrlKey || e.metaKey || pointer || hasSelection() || e.target.closest?.('button')) return;
+    const change=Math.abs(e.deltaY)>=Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (!change) return;
+    e.preventDefault();
+    const now=performance.now();
+    if (now-wheelAt>180 || Math.sign(wheelDelta)!==Math.sign(change)) wheelDelta=0;
+    wheelAt=now;
+    wheelDelta+=change*(e.deltaMode===0?1:40);
+    if (Math.abs(wheelDelta)<45 || now-wheelTurn<260) return;
+    wheelTurn=now;
+    wheelDelta=0;
+    show((pendingPage??pageNumber)+Math.sign(change),false);
+  },{passive:false});
   const observer=typeof ResizeObserver==='function' ? new ResizeObserver(requestLayout) : null;
   observer?.observe(root); on(window,'resize',requestLayout);
   const controller = {

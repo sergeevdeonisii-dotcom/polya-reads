@@ -1,4 +1,4 @@
-import {action} from './sheets.js?app=35d632136e773e42';
+import {action} from './sheets.js?app=02d6d3f7766ae2a8';
 
 // Original PDF pages and reflowed text anchors use different coordinates.
 export function importReaderState(state, format) {
@@ -91,7 +91,7 @@ export async function prepareImport({file, previousBook, state, sheets, open, to
     } else identified = await state.identifyImport(file, signal);
     signal.throwIfAborted();
     if (identified.book?.hasText) { await finish(null, 'text'); return; }
-    const {convertPdfToText} = await import('./pdf-import-text.js?app=35d632136e773e42');
+    const {convertPdfToText} = await import('./pdf-import-text.js?app=02d6d3f7766ae2a8');
     const result = await convertPdfToText(file, {
       signal, title:identified.book?.title || file.name?.replace(/\.pdf$/iu, ''), requestPassword,
       onProgress(done, total) {
@@ -101,7 +101,7 @@ export async function prepareImport({file, previousBook, state, sheets, open, to
       },
       async recognizePage(page, {pageNumber}) {
         status.textContent = 'Распознаём страницу ' + pageNumber + ' из ' + totalPages;
-        const {createPdfOcr} = await import('./pdf-import-ocr.js?app=35d632136e773e42');
+        const {createPdfOcr} = await import('./pdf-import-ocr.js?app=02d6d3f7766ae2a8');
         signal.throwIfAborted();
         ocr ||= createPdfOcr({signal});
         return ocr.recognize(page);

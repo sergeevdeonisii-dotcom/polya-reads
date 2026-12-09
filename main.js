@@ -1,11 +1,11 @@
-import {createStore} from './store.js?app=35d632136e773e42';
-import {openShelf} from './shelf.js?app=35d632136e773e42';
-import {openReader} from './reader-shell.js?app=35d632136e773e42';
-import {openVocabulary} from './vocabulary.js?app=35d632136e773e42';
-import {translateWord,translatePhrase} from './translate.js?app=35d632136e773e42';
-import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=35d632136e773e42';
-import {createReadingGoal} from './reading-goal.js?app=35d632136e773e42';
-import {prepareImport,importReaderState} from './pdf-import.js?app=35d632136e773e42';
+import {createStore} from './store.js?app=02d6d3f7766ae2a8';
+import {openShelf} from './shelf.js?app=02d6d3f7766ae2a8';
+import {openReader} from './reader-shell.js?app=02d6d3f7766ae2a8';
+import {openVocabulary} from './vocabulary.js?app=02d6d3f7766ae2a8';
+import {translateWord,translatePhrase} from './translate.js?app=02d6d3f7766ae2a8';
+import {createSheets,selectionSheet,aboutSheet,action} from './sheets.js?app=02d6d3f7766ae2a8';
+import {createReadingGoal} from './reading-goal.js?app=02d6d3f7766ae2a8';
+import {prepareImport,importReaderState} from './pdf-import.js?app=02d6d3f7766ae2a8';
 
 const app=document.querySelector('#app'), tg=window.Telegram?.WebApp;
 const telegram=Boolean(tg?.initData || tg?.platform && tg.platform!=='unknown');

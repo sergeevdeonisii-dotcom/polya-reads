@@ -110,11 +110,27 @@
     if (event.defaultPrevented || event.target.closest?.('input,button,textarea,select') ||
         event.target.isContentEditable || event.metaKey || event.ctrlKey || event.altKey ||
         event.shiftKey || !window.getSelection()?.isCollapsed) return;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    if (['ArrowRight','ArrowLeft','PageUp','PageDown'].includes(event.key)) {
       event.preventDefault();
-      window.reader?.[event.key === 'ArrowRight' ? 'nextPage' : 'previousPage']();
+      window.reader?.[['ArrowRight','PageDown'].includes(event.key) ? 'nextPage' : 'previousPage']();
     }
   });
+  let wheelAt=0, wheelDelta=0, wheelTurn=0;
+  document.addEventListener('wheel', event => {
+    if (!window.reader || !desktopPointer.matches || zoom>1 || event.ctrlKey || event.metaKey ||
+        !event.target.closest?.('#stage') || selectedOffsets() || touchRanges.selection) return;
+    const change=Math.abs(event.deltaY)>=Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    if (!change) return;
+    event.preventDefault();
+    const now=performance.now();
+    if (now-wheelAt>180 || Math.sign(wheelDelta)!==Math.sign(change)) wheelDelta=0;
+    wheelAt=now;
+    wheelDelta+=change*(event.deltaMode===0?1:40);
+    if (Math.abs(wheelDelta)<45 || now-wheelTurn<260) return;
+    wheelTurn=now;
+    wheelDelta=0;
+    window.reader?.[Math.sign(change)>0?'nextPage':'previousPage']();
+  },{passive:false});
   // Gecko exposes caretPositionFromPoint instead of the WebKit/Blink range spelling.
   if (!document.caretRangeFromPoint && document.caretPositionFromPoint) {
     document.caretRangeFromPoint = (px, py) => {

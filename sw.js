@@ -1,6 +1,6 @@
 'use strict';
 
-const release = '5ae49440738cedf3f4b8';
+const release = 'dc4a11a0df16df8d75ef';
 const scope = self.registration.scope;
 const cacheName = 'polya-public-v1:' + scope;
 const manifestKey = new URL('offline-manifest.json?build=' + release, scope).href;
@@ -268,7 +268,7 @@ self.addEventListener('message', event => {
   if (!event.source?.url || !staticUrl(event.source.url)) return;
   const message = event.data;
   if (message?.type === 'release' && event.ports[0]) {
-    event.ports[0].postMessage({release, shell:'35d632136e773e42'});
+    event.ports[0].postMessage({release, shell:'02d6d3f7766ae2a8'});
   } else if (message?.type === 'download-library' && event.ports[0]) {
     if (!bulk) {
       bulk = { ports: new Set(), count: 0, total: 0 };

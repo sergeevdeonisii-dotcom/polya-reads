@@ -916,6 +916,7 @@ function snapshot(state, frame, scale, incoming) {
 // stationary pages; the curl borrows flattened images until its compositor is detached.
 let retainedJob = null;
 const fitForCurl = () => !window.polyaPdfPage.closed && window.polyaPdfPage.getZoom() < 1.02;
+const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)');
 const clamp = n => Math.max(0, Math.min(1, n));
 
 function matchesArea(job, number, width, height) {
@@ -983,8 +984,8 @@ function preloadNeighbors(current) {
   const idle = () => !turn && view === current && desiredPage === current.number && !document.hidden && fitForCurl();
   preloadTimer = setTimeout(async () => {
     if (!idle()) return;
-    warmTurnImage(current);
-    const directions = [lastDirection, -lastDirection];
+    if (!desktopPointer.matches) warmTurnImage(current);
+    const directions = desktopPointer.matches ? [lastDirection] : [lastDirection, -lastDirection];
     for (const dir of directions) {
       if (!idle()) return;
       const n = current.number + dir;
@@ -1003,7 +1004,7 @@ function preloadNeighbors(current) {
         const ready = await job.promise;
         if (ready && !job.cancelled && idle()) {
           updateInkAndTheme(ready);
-          warmTurnImage(ready);
+          if (!desktopPointer.matches) warmTurnImage(ready);
         }
       } catch { /* The requested page will be retried if the reader actually needs it. */ }
     }
@@ -1174,7 +1175,8 @@ async function showPage(resetScroll, grip) {
   const number=desiredPage;
   if (!view) tell('Открываем страницу ' + number + '…');
   try {
-    const t = resetScroll && view && number!==view.number ? newCurl(number,grip) : null;
+    const t = resetScroll && view && number!==view.number && (grip || !desktopPointer.matches)
+      ? newCurl(number,grip) : null;
     const state = await getPrepared(number).promise;
     if (!state || revision!==generation) return;
     updateInkAndTheme(state);
@@ -1310,8 +1312,17 @@ function finishMouseSelection(event) {
   mouseSelecting = false;
   const offsets = selectedOffsets();
   selectionActions.hidden = !offsets && !finishedMark;
-  if (event.type === 'pointerup' && isPaintTool() && offsets && !touchRanges.selection)
-    sendQuickMark(offsets, true);
+  if (event.type !== 'pointerup' || !offsets || touchRanges.selection) return;
+  if (isPaintTool()) sendQuickMark(offsets, true);
+  else if (readerTool === 'dictionary') {
+    const page = view;
+    requestAnimationFrame(() => {
+      if (view !== page || readerTool !== 'dictionary' || mouseSelecting || window.polyaPdfPage.closed) return;
+      const current = selectedOffsets();
+      const words = plainSelection(current).matchAll(wordPattern);
+      if (!words.next().done && !words.next().done) lookUpSelection(current, true);
+    });
+  }
 }
 document.addEventListener('pointerup', finishMouseSelection, true);
 document.addEventListener('pointercancel', finishMouseSelection, true);
